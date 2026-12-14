@@ -135,7 +135,7 @@
                 <div id="mission-stats-card" class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-4">
                     <div>
                         <div class="text-[10px] text-slate-400 font-bold">탑승 승객</div>
-                        <div class="text-sm sm:text-base font-black text-sky-300"><span id="passenger-count">4</span><span class="text-xs text-slate-400 font-normal"> / 32명</span></div>
+                        <div class="text-sm sm:text-base font-black text-sky-300"><span id="passenger-count">4</span><span id="max-capacity-text" class="text-xs text-slate-400 font-normal"> / 32명</span></div>
                     </div>
                     <div class="h-6 w-px bg-slate-700"></div>
                     <div>
@@ -143,6 +143,19 @@
                         <div id="total-fare" class="digital-font text-sm sm:text-base font-extrabold text-emerald-400">₩6,000</div>
                     </div>
                 </div>
+
+                <!-- 차종 및 노선 변경 버튼 -->
+                <button id="btn-garage" onclick="openSetupModal()" class="glass-panel control-btn rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-left hover:bg-slate-800/90 cursor-pointer">
+                    <div class="bg-amber-500/20 border border-amber-400/40 rounded-lg p-1.5 text-amber-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-amber-300 font-bold">차종 · 노선 변경</div>
+                        <div id="current-bus-short-label" class="text-xs sm:text-sm font-black text-white">시내 전기버스</div>
+                    </div>
+                </button>
 
                 <!-- 모드 전환 버튼 (목표 모드 <-> 자유 모드) -->
                 <button id="btn-mode" onclick="toggleGameMode()" class="glass-panel control-btn rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-left hover:bg-slate-800/90 cursor-pointer">
@@ -230,101 +243,163 @@
             </div>
 
             <!-- 디지털 속도계 -->
-            <div class="flex flex-col items-center min-w-[80px]">
+            <div class="flex flex-col items-center min-w-[92px]">
                 <div class="flex items-baseline gap-1">
                     <span id="speed-value" class="digital-font text-3xl sm:text-4xl font-extrabold text-white tracking-tight">0</span>
                     <span class="text-[11px] font-bold text-sky-400">km/h</span>
                 </div>
+                <div class="flex items-center justify-between w-full text-[9px] font-bold text-slate-400 mt-0.5">
+                    <span>LIMIT: <span class="text-emerald-400">무제한</span></span>
+                    <span id="overdrive-badge" class="hidden text-fuchsia-400 animate-pulse">OVERDRIVE</span>
+                </div>
                 <!-- EV 출력 / 회생 바 -->
-                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-0.5">
                     <div id="rpm-bar" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-400 transition-all duration-75" style="width: 10%"></div>
                 </div>
             </div>
 
             <!-- 출입문, 충전 및 경적 액션 버튼 -->
             <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-                <button id="btn-door" onclick="toggleBusDoor()" class="control-btn bg-slate-800/90 hover:bg-slate-700 border border-slate-600 rounded-xl px-2.5 sm:px-3 py-2 flex flex-col items-center cursor-pointer">
+                <button id="btn-door" onclick="toggleBusDoor()" class="control-btn bg-slate-800/90 hover:bg-slate-700 border border-slate-600 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center cursor-pointer">
                     <span class="text-[10px] text-slate-400 font-bold">출입문 [E]</span>
                     <span id="door-status-text" class="text-xs font-black text-amber-400">닫힘</span>
                 </button>
-                <button id="btn-charge" onclick="toggleCharging()" class="control-btn bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/40 rounded-xl px-2.5 sm:px-3 py-2 flex flex-col items-center cursor-pointer">
+                <button id="btn-charge" onclick="toggleCharging()" class="control-btn bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/40 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center cursor-pointer">
                     <span class="text-[10px] text-cyan-300 font-bold">충전 [C]</span>
                     <span id="charge-btn-text" class="text-xs font-black text-slate-300">대기</span>
                 </button>
-                <button id="btn-horn" onmousedown="playHorn()" ontouchstart="playHorn()" class="control-btn bg-slate-800/90 hover:bg-slate-700 border border-slate-600 rounded-xl px-2.5 sm:px-3 py-2 flex flex-col items-center cursor-pointer">
+                <button id="btn-horn" onclick="playHorn()" class="control-btn bg-slate-800/90 hover:bg-slate-700 border border-slate-600 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center cursor-pointer">
                     <span class="text-[10px] text-slate-400 font-bold">경적 [H]</span>
-                    <span class="text-xs font-black text-sky-300">📢 빵빵</span>
+                    <span class="text-xs font-black text-sky-300">빵빵</span>
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- 모바일 / 터치 전용 가상 컨트롤러 -->
-    <div class="md:hidden pointer-events-none fixed bottom-24 left-0 right-0 z-20 flex justify-between px-4">
-        <!-- 좌우 조향 -->
-        <div class="pointer-events-auto flex gap-2">
-            <button id="touch-left" class="glass-panel control-btn w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white active:bg-blue-600">◀</button>
-            <button id="touch-right" class="glass-panel control-btn w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white active:bg-blue-600">▶</button>
+    <!-- 모바일/태블릿 터치 주행 컨트롤러 -->
+    <div class="md:hidden fixed bottom-20 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="touch-left" class="glass-panel control-btn w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white">◀</button>
+            <button id="touch-right" class="glass-panel control-btn w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white">▶</button>
         </div>
-        <!-- 브레이크 / 가속 -->
-        <div class="pointer-events-auto flex gap-2">
-            <button id="touch-brake" class="glass-panel control-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center border-rose-500/50 text-rose-300 font-black text-xs active:bg-rose-600 active:text-white">
-                <span>STOP</span>
-                <span class="text-[10px] font-normal">후진/제동</span>
-            </button>
-            <button id="touch-gas" class="glass-panel control-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center border-emerald-500/50 text-emerald-300 font-black text-xs active:bg-emerald-600 active:text-white">
-                <span>GO</span>
-                <span class="text-[10px] font-normal">가속</span>
-            </button>
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="touch-brake" class="glass-panel control-btn w-14 h-14 rounded-2xl flex items-center justify-center text-xs font-black text-rose-300 border-rose-500/40">후진/제동</button>
+            <button id="touch-gas" class="glass-panel control-btn w-16 h-16 rounded-2xl flex items-center justify-center text-sm font-black text-emerald-300 border-emerald-500/40">가속</button>
         </div>
     </div>
 
-    <!-- 시작 안내 오버레이 모달 -->
-    <div id="start-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-        <div class="glass-panel max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border border-sky-500/30 shadow-2xl">
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-3xl mb-4">
-                🚌⚡
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">3D 전기버스 시뮬레이터</h1>
-            <p class="text-sm text-slate-300 mt-2 leading-relaxed">
-                친환경 전기버스 <span class="text-emerald-400 font-bold">ELEC-CITY 472 EV</span>를 운전해 도심과 외곽 <span class="text-sky-400 font-bold">고속도로</span>를 달리고, 배터리 잔량에 맞춰 <span class="text-cyan-300 font-bold">전기 충전소</span>에서 급속 충전해보세요!
-            </p>
-
-            <div class="mt-5 bg-slate-900/80 rounded-2xl p-4 text-left text-xs space-y-2 border border-slate-800">
-                <div class="flex justify-between">
-                    <span class="text-slate-400">주행 및 조향</span>
-                    <span class="font-bold text-white">W, A, S, D 또는 방향키</span>
+    <!-- 시작 및 차종/노선 선택 오버레이 모달 -->
+    <div id="start-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-7 text-center border border-sky-500/30 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-3 text-left">
+                    <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-2xl shrink-0">
+                        🚌⚡
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight">리얼 3D 버스 운전 시뮬레이터</h1>
+                        <p class="text-xs text-slate-300">차종 &amp; 노선 선택 · <span class="text-emerald-400 font-bold">최고속도 무제한</span> · 1인칭/3인칭 전환(<kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-sky-300">V</kbd>)</p>
+                    </div>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-sky-400 font-bold">1인칭 / 3인칭 시점 변경</span>
-                    <span class="font-black text-sky-300">V 키 (또는 우측 상단 버튼)</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-emerald-400 font-bold">전기 충전소 급속 충전</span>
-                    <span class="font-black text-emerald-300">충전소 정차 후 C 키 (0% 시 정지)</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-400">외곽 고속도로 진입</span>
-                    <span class="font-bold text-amber-300">도심 중앙 북쪽 게이트 직진</span>
-                </div>
+                <button id="btn-close-setup" onclick="closeSetupModal()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl border border-slate-600 cursor-pointer">
+                    계속 주행 ✕
+                </button>
             </div>
 
-            <!-- 운행 모드 선택 버튼 (목표 모드 / 자유 모드) -->
-            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button onclick="startGame('objective')" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white shadow-lg shadow-blue-600/30 transition transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-left flex flex-col justify-between">
+            <!-- 1단계: 버스 차종 선택 -->
+            <div class="mt-4 text-left">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-black text-sky-300 uppercase tracking-wider">1. 버스 차종 선택</span>
+                    <span class="text-[11px] text-slate-400">실차 외관 · 실내 · 휠 구성 반영</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button type="button" id="veh-card-city_ev" onclick="selectVehicleType('city_ev')" class="veh-card text-left rounded-2xl p-3 border-2 border-emerald-400 bg-emerald-950/40 transition cursor-pointer">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-emerald-300">시내 저상 EV</span>
+                            <span class="text-[10px] bg-emerald-500/25 text-emerald-200 px-1.5 py-0.5 rounded font-bold">32인승</span>
+                        </div>
+                        <div class="text-sm font-black text-white mt-1">일렉시티 저상버스</div>
+                        <div class="text-[11px] text-slate-300 mt-1 leading-snug">양문형 슬라이딩 도어 · 루프 배터리팩 · 민첩한 도심 코너링</div>
+                    </button>
+
+                    <button type="button" id="veh-card-express_red" onclick="selectVehicleType('express_red')" class="veh-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-rose-400">광역 직행 M버스</span>
+                            <span class="text-[10px] bg-rose-500/25 text-rose-200 px-1.5 py-0.5 rounded font-bold">45인승</span>
+                        </div>
+                        <div class="text-sm font-black text-white mt-1">메트로 광역급행 EV</div>
+                        <div class="text-[11px] text-slate-300 mt-1 leading-snug">고상 코치 차체 · 하부 수하물함 · 높은 가속력 &amp; 광역 운임</div>
+                    </button>
+
+                    <button type="button" id="veh-card-highway_luxury" onclick="selectVehicleType('highway_luxury')" class="veh-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-amber-300">프리미엄 우등고속</span>
+                            <span class="text-[10px] bg-amber-500/25 text-amber-200 px-1.5 py-0.5 rounded font-bold">6륜 대형</span>
+                        </div>
+                        <div class="text-sm font-black text-white mt-1">프라임 라이너 우등</div>
+                        <div class="text-[11px] text-slate-300 mt-1 leading-snug">12m 3축(6바퀴) 대형 리무진 · 풀 프레임리스 글래스 · 초고속 주행</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2단계: 운행 노선 선택 -->
+            <div class="mt-4 text-left">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-black text-amber-300 uppercase tracking-wider">2. 운행 노선 선택</span>
+                    <span class="text-[11px] text-slate-400">전면 LED 행선판 &amp; 내비 자동 연동</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button type="button" id="route-card-city_loop" onclick="selectRoute('city_loop')" class="route-card text-left rounded-2xl p-3 border-2 border-sky-400 bg-sky-950/40 transition cursor-pointer">
+                        <div class="flex items-center gap-1.5">
+                            <span class="bg-blue-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">간선 472</span>
+                            <span class="text-xs font-black text-white">도심 순환</span>
+                        </div>
+                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">서울역 → 숭례문 → 을지로 → 광화문 → 종로2가 → 강남역</div>
+                    </button>
+
+                    <button type="button" id="route-card-metro_express" onclick="selectRoute('metro_express')" class="route-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer">
+                        <div class="flex items-center gap-1.5">
+                            <span class="bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">광역 M472</span>
+                            <span class="text-xs font-black text-white">도심↔고속 급행</span>
+                        </div>
+                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">강남역 → 서울역 → 외곽 고속도로 휴게소 → 회차광장 → 광화문</div>
+                    </button>
+
+                    <button type="button" id="route-card-highway_shuttle" onclick="selectRoute('highway_shuttle')" class="route-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer">
+                        <div class="flex items-center gap-1.5">
+                            <span class="bg-amber-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">직통 7000</span>
+                            <span class="text-xs font-black text-white">고속도로 셔틀</span>
+                        </div>
+                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">북부 고속터미널 → 제1쉼터 → 종점 휴게소 충전소 → 서부 도심</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 조작 단축키 요약 바 -->
+            <div class="mt-4 bg-slate-900/80 rounded-2xl px-4 py-2.5 text-[11px] text-slate-300 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border border-slate-800">
+                <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white font-bold">W A S D</kbd> 가속(무제한)·조향</span>
+                <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-sky-300 font-bold">V</kbd> 1인칭/3인칭</span>
+                <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-300 font-bold">E</kbd> 승하차문</span>
+                <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-cyan-300 font-bold">C</kbd> 전기충전</span>
+                <span><kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-amber-300 font-bold">Space</kbd> 브레이크</span>
+            </div>
+
+            <!-- 3단계: 운행 모드 선택 및 출발 버튼 -->
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="startGame('objective')" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white shadow-lg shadow-blue-600/30 transition transform hover:scale-[1.01] active:scale-[0.98] cursor-pointer text-left flex flex-col justify-between">
                     <div class="flex items-center justify-between w-full">
-                        <span class="font-black text-base">🎯 목표 모드</span>
+                        <span class="font-black text-base">🎯 목표 모드 출발</span>
                         <span class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">가이드라인</span>
                     </div>
-                    <span class="text-[11px] text-sky-100 mt-1 leading-snug">경로 가이드라인을 따라 정류장 승하차 미션 수행</span>
+                    <span class="text-[11px] text-sky-100 mt-0.5 leading-snug">선택한 노선의 가이드라인을 따라 정류장 운행</span>
                 </button>
 
-                <button onclick="startGame('free')" class="py-3.5 px-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/80 text-white shadow-lg transition transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-left flex flex-col justify-between">
+                <button onclick="startGame('free')" class="py-3 px-4 rounded-2xl bg-slate-800/95 hover:bg-slate-700/95 border border-slate-600/80 text-white shadow-lg transition transform hover:scale-[1.01] active:scale-[0.98] cursor-pointer text-left flex flex-col justify-between">
                     <div class="flex items-center justify-between w-full">
-                        <span class="font-black text-base">🛣️ 자유 모드</span>
-                        <span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">프리 드라이빙</span>
+                        <span class="font-black text-base">🛣️ 자유 모드 출발</span>
+                        <span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">무제한 주행</span>
                     </div>
-                    <span class="text-[11px] text-slate-300 mt-1 leading-snug">목표나 가이드라인 없이 도심을 자유롭게 운전</span>
+                    <span class="text-[11px] text-slate-300 mt-0.5 leading-snug">목표 없이 도심과 고속도로에서 무제한 속도 체험</span>
                 </button>
             </div>
         </div>
@@ -347,16 +422,125 @@
         let prevPointerX = 0;
         let prevPointerY = 0;
 
-        // 전기버스 물리 & 배터리 상태
+        // 3종 버스 차종 스펙 정의
+        const VEHICLE_TYPES = {
+            city_ev: {
+                id: 'city_ev',
+                name: '일렉시티 저상 전기버스',
+                shortName: '시내 전기버스',
+                accelForce: 15.5,
+                maxSteerAngle: 0.56,
+                capacity: 32,
+                farePerPax: 1500,
+                bodyLength: 11.2,
+                bodyHeight: 3.35,
+                primaryHex: '#f8fafc',
+                waveStartHex: '#0284c7',
+                waveEndHex: '#10b981',
+                accentColor: 0x10b981,
+                sixWheels: false,
+                dualDoors: true,
+                highDeck: false
+            },
+            express_red: {
+                id: 'express_red',
+                name: '메트로 광역급행 M버스',
+                shortName: '광역 M버스',
+                accelForce: 18.5,
+                maxSteerAngle: 0.50,
+                capacity: 45,
+                farePerPax: 2800,
+                bodyLength: 11.8,
+                bodyHeight: 3.55,
+                primaryHex: '#dc2626',
+                waveStartHex: '#991b1b',
+                waveEndHex: '#f8fafc',
+                accentColor: 0xf43f5e,
+                sixWheels: false,
+                dualDoors: false,
+                highDeck: true
+            },
+            highway_luxury: {
+                id: 'highway_luxury',
+                name: '프라임 라이너 우등고속',
+                shortName: '프리미엄 우등',
+                accelForce: 22.0,
+                maxSteerAngle: 0.46,
+                capacity: 28,
+                farePerPax: 5500,
+                bodyLength: 12.5,
+                bodyHeight: 3.72,
+                primaryHex: '#0f172a',
+                waveStartHex: '#d97706',
+                waveEndHex: '#f8fafc',
+                accentColor: 0xfbbf24,
+                sixWheels: true,
+                dualDoors: false,
+                highDeck: true
+            }
+        };
+
+        // 3종 버스 노선 데이터
+        const ROUTES = {
+            city_loop: {
+                id: 'city_loop',
+                number: '472',
+                badgePrefix: '간선',
+                badgeClass: 'bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
+                subtitle: '서울 도심 순환',
+                ledDest: '서울역 · 광화문 · 강남',
+                stops: [
+                    { name: "서울역 환승센터", x: 7.2, z: 20 },
+                    { name: "숭례문 · 남대문시장", x: 7.2, z: -40 },
+                    { name: "을지로입구 · 시청", x: -30, z: -67.2 },
+                    { name: "광화문 · 세종문화회관", x: -67.2, z: -20 },
+                    { name: "종로2가 사거리", x: -67.2, z: 45 },
+                    { name: "강남역 중앙차로", x: -20, z: 67.2 }
+                ]
+            },
+            metro_express: {
+                id: 'metro_express',
+                number: 'M472',
+                badgePrefix: '광역',
+                badgeClass: 'bg-rose-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
+                subtitle: '도심 ↔ 외곽 고속급행',
+                ledDest: '강남 ↔ 외곽고속휴게소',
+                stops: [
+                    { name: "강남역 광역환승센터", x: -20, z: 67.2 },
+                    { name: "숭례문 · 서울역 북부", x: 7.2, z: -40 },
+                    { name: "외곽 고속도로 휴게소", x: 8.2, z: -460 },
+                    { name: "고속도로 종점 회차광장", x: -18, z: -742 },
+                    { name: "광화문 · 세종문화회관", x: -67.2, z: -20 }
+                ]
+            },
+            highway_shuttle: {
+                id: 'highway_shuttle',
+                number: '7000',
+                badgePrefix: '직통',
+                badgeClass: 'bg-amber-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
+                subtitle: '외곽 고속도로 초고속 셔틀',
+                ledDest: '북부터미널 ↔ 종점휴게소',
+                stops: [
+                    { name: "북부 고속터미널 게이트", x: 7.2, z: -155 },
+                    { name: "고속도로 제1쉼터", x: 8.2, z: -460 },
+                    { name: "고속도로 종점 휴게소", x: -18, z: -742 },
+                    { name: "서부 도심 환승센터", x: -67.2, z: -20 }
+                ]
+            }
+        };
+
+        let selectedVehicleId = 'city_ev';
+        let selectedRouteId = 'city_loop';
+        let busStops = ROUTES[selectedRouteId].stops;
+
+        // 전기버스 물리 & 배터리 상태 (최고속도 제한 없음)
         const busState = {
             x: 0,
             z: 60,
             heading: 0,          // 라디안 (0 = -Z 북쪽 방향)
-            speed: 0,            // m/s
-            maxForwardSpeed: 28, // 고속도로 주행 대응 (약 100 km/h)
-            maxReverseSpeed: -8,
+            speed: 0,            // m/s (상한/하한 제한 없음!)
             steerAngle: 0,
-            maxSteerAngle: 0.52,
+            maxSteerAngle: 0.56,
             doorOpen: false,
             doorAnimProgress: 0,
             passengers: 4,
@@ -383,16 +567,7 @@
         const HIGHWAY_WIDTH = 22;
         const HIGHWAY_END_Z = -720;
 
-        // 정류장 노선 데이터 (도심 + 외곽 고속도로 휴게소 포함)
-        const busStops = [
-            { name: "서울역 환승센터", x: 7.2, z: 20 },
-            { name: "숭례문 · 남대문시장", x: 7.2, z: -40 },
-            { name: "을지로입구 · 시청", x: -30, z: -67.2 },
-            { name: "광화문 · 세종문화회관", x: -67.2, z: -20 },
-            { name: "외곽 고속도로 휴게소", x: 8.2, z: -460 },
-            { name: "종로2가 사거리", x: -67.2, z: 45 },
-            { name: "강남역 중앙차로", x: -20, z: 67.2 }
-        ];
+        // 정류장 노선 진행 상태
         let currentStopIndex = 0;
         let stopBeaconGroup, stopRingMesh;
         let boardingProgress = 0;
@@ -477,10 +652,10 @@
                 engineGain.gain.setTargetAtTime(0.001, audioCtx.currentTime, 0.1);
                 return;
             }
-            const baseFreq = busState.isCharging ? 110 : (62 + speedAbs * 8.5);
+            const baseFreq = busState.isCharging ? 110 : (62 + Math.min(speedAbs, 90) * 6.5);
             const targetGain = busState.isCharging
                 ? 0.028
-                : (0.018 + Math.min(speedAbs / 28, 1) * 0.045);
+                : (0.018 + Math.min(speedAbs / 35, 1) * 0.048);
 
             engineOsc.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.08);
             if (engineHarmonicOsc) {
@@ -598,16 +773,90 @@
             setBusDoorState(!busState.doorOpen, false);
         }
 
+        function selectVehicleType(vehId) {
+            if (!VEHICLE_TYPES[vehId]) return;
+            selectedVehicleId = vehId;
+
+            Object.keys(VEHICLE_TYPES).forEach(id => {
+                const card = document.getElementById(`veh-card-${id}`);
+                if (!card) return;
+                if (id === vehId) {
+                    card.className = "veh-card text-left rounded-2xl p-3 border-2 border-emerald-400 bg-emerald-950/45 transition cursor-pointer shadow-lg";
+                } else {
+                    card.className = "veh-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer";
+                }
+            });
+
+            const spec = VEHICLE_TYPES[selectedVehicleId];
+            busState.maxSteerAngle = spec.maxSteerAngle;
+            busState.passengers = Math.min(busState.passengers, spec.capacity);
+
+            const shortLabel = document.getElementById('current-bus-short-label');
+            if (shortLabel) shortLabel.textContent = spec.shortName;
+
+            const capEl = document.getElementById('max-capacity-text');
+            if (capEl) capEl.textContent = ` / ${spec.capacity}명`;
+
+            const paxEl = document.getElementById('passenger-count');
+            if (paxEl) paxEl.textContent = busState.passengers;
+
+            if (busGroup) {
+                buildBusModel();
+            }
+        }
+
+        function selectRoute(routeId) {
+            if (!ROUTES[routeId]) return;
+            selectedRouteId = routeId;
+            busStops = ROUTES[selectedRouteId].stops;
+            currentStopIndex = 0;
+
+            Object.keys(ROUTES).forEach(id => {
+                const card = document.getElementById(`route-card-${id}`);
+                if (!card) return;
+                if (id === routeId) {
+                    card.className = "route-card text-left rounded-2xl p-3 border-2 border-sky-400 bg-sky-950/45 transition cursor-pointer shadow-lg";
+                } else {
+                    card.className = "route-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer";
+                }
+            });
+
+            if (stopBeaconGroup) {
+                updateBusStopMarkerPosition();
+            }
+            if (busGroup) {
+                buildBusModel();
+            }
+            if (isGameStarted) {
+                setGameMode(gameMode, false);
+            }
+        }
+
+        function openSetupModal() {
+            busState.speed = 0;
+            const closeBtn = document.getElementById('btn-close-setup');
+            if (closeBtn && isGameStarted) {
+                closeBtn.classList.remove('hidden');
+            }
+            document.getElementById('start-modal').classList.remove('hidden');
+        }
+
+        function closeSetupModal() {
+            document.getElementById('start-modal').classList.add('hidden');
+        }
+
         function startGame(selectedMode = 'objective') {
             document.getElementById('start-modal').classList.add('hidden');
             isGameStarted = true;
             initAudio();
             setGameMode(selectedMode, false);
 
+            const veh = VEHICLE_TYPES[selectedVehicleId];
+            const rt = ROUTES[selectedRouteId];
             if (selectedMode === 'free') {
-                showToast("자유 주행 시작! 도심과 북쪽 고속도로를 자유롭게 달려보세요.", "🛣️");
+                showToast(`${veh.name} 자유 주행 시작! 속도 제한 없이 달려보세요.`, "🛣️");
             } else {
-                showToast("목표 모드 시작! 가이드라인을 따라 정류장을 운행하고 충전소를 활용하세요.", "⚡");
+                showToast(`[${rt.number}번] ${veh.name} 운행 시작! 가이드라인을 따라 출발하세요.`, "🚌");
             }
         }
 
@@ -651,6 +900,7 @@
         function setGameMode(mode, notify = true) {
             gameMode = mode;
             const isObjective = (gameMode === 'objective');
+            const rt = ROUTES[selectedRouteId];
 
             const modeLabel = document.getElementById('game-mode-label');
             const modeIconBox = document.getElementById('mode-icon-box');
@@ -667,9 +917,9 @@
             if (isObjective) {
                 modeLabel.textContent = "목표 모드";
                 modeIconBox.className = "bg-emerald-500/20 border border-emerald-400/40 rounded-lg p-1.5 text-emerald-300";
-                modeBadge.textContent = "목표 · 전기 472";
-                modeBadge.className = "bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight";
-                routeSubtitle.textContent = "서울도심 ↔ 외곽고속";
+                modeBadge.textContent = `${rt.badgePrefix} ${rt.number}`;
+                modeBadge.className = rt.badgeClass;
+                routeSubtitle.textContent = rt.subtitle;
                 navCaption.textContent = "다음 정류장";
                 navCaption.className = "text-[11px] text-sky-400 font-bold uppercase tracking-wider";
                 nextStopName.textContent = busStops[currentStopIndex].name;
@@ -680,14 +930,14 @@
                 if (guideGroup) guideGroup.visible = true;
 
                 if (notify) {
-                    showToast("목표 모드로 전환되었습니다. 도로 위 가이드라인이 활성화됩니다.", "🎯");
+                    showToast(`목표 모드 전환 (${rt.badgePrefix} ${rt.number}번). 가이드라인이 활성화됩니다.`, "🎯");
                 }
             } else {
                 modeLabel.textContent = "자유 모드";
                 modeIconBox.className = "bg-amber-500/20 border border-amber-400/40 rounded-lg p-1.5 text-amber-300";
-                modeBadge.textContent = "자유 · FREE DRIVE";
+                modeBadge.textContent = "자유 · 무제한";
                 modeBadge.className = "bg-emerald-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight";
-                routeSubtitle.textContent = "도심 프리 드라이빙";
+                routeSubtitle.textContent = "최고속도 무제한 주행";
                 navCaption.textContent = "자유 주행 중";
                 navCaption.className = "text-[11px] text-emerald-400 font-bold uppercase tracking-wider";
                 nextStopName.textContent = "목표 없음 (자유 탐색)";
@@ -704,7 +954,7 @@
                 if (guideGroup) guideGroup.visible = false;
 
                 if (notify) {
-                    showToast("자유 모드로 전환되었습니다. 가이드라인 없이 자유롭게 운전하세요!", "🛣️");
+                    showToast("자유 모드로 전환되었습니다. 속도 제한 없이 자유롭게 운전하세요!", "🛣️");
                 }
             }
         }
@@ -848,24 +1098,21 @@
             canvas.width = 256;
             canvas.height = 64;
             const ctx = canvas.getContext('2d');
+            const rt = ROUTES[selectedRouteId];
 
-            ctx.fillStyle = '#06111c';
+            ctx.fillStyle = '#050a12';
             ctx.fillRect(0, 0, 256, 64);
-            ctx.strokeStyle = '#10b981';
+            ctx.strokeStyle = rt.id === 'express_red' ? '#f43f5e' : (rt.id === 'highway_shuttle' ? '#fbbf24' : '#10b981');
             ctx.lineWidth = 4;
             ctx.strokeRect(2, 2, 252, 60);
 
-            ctx.fillStyle = '#34d399';
-            ctx.font = '900 32px Orbitron, sans-serif';
-            ctx.fillText('472', 12, 43);
-
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = '900 14px Orbitron, sans-serif';
-            ctx.fillText('EV', 84, 26);
+            ctx.fillStyle = rt.id === 'express_red' ? '#fb7185' : (rt.id === 'highway_shuttle' ? '#fde047' : '#34d399');
+            ctx.font = '900 28px Orbitron, sans-serif';
+            ctx.fillText(rt.number, 10, 42);
 
             ctx.fillStyle = '#f8fafc';
-            ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
-            ctx.fillText('도심 ↔ 고속도로', 114, 40);
+            ctx.font = 'bold 16px "Noto Sans KR", sans-serif';
+            ctx.fillText(rt.ledDest, 104, 39);
 
             return new THREE.CanvasTexture(canvas);
         }
@@ -875,27 +1122,34 @@
             canvas.width = 512;
             canvas.height = 128;
             const ctx = canvas.getContext('2d');
+            const spec = VEHICLE_TYPES[selectedVehicleId];
 
-            // 친환경 전기버스 투톤(화이트 + 에메랄드/시안 웨이브)
-            ctx.fillStyle = '#f8fafc';
+            ctx.fillStyle = spec.primaryHex;
             ctx.fillRect(0, 0, 512, 128);
 
             const grad = ctx.createLinearGradient(0, 0, 512, 0);
-            grad.addColorStop(0, '#0284c7');
-            grad.addColorStop(0.5, '#10b981');
+            grad.addColorStop(0, spec.waveStartHex);
+            grad.addColorStop(0.55, spec.waveEndHex);
             grad.addColorStop(1, '#0f172a');
             ctx.fillStyle = grad;
             ctx.beginPath();
-            ctx.moveTo(0, 55);
-            ctx.bezierCurveTo(160, 20, 320, 95, 512, 42);
+            ctx.moveTo(0, 52);
+            ctx.bezierCurveTo(150, 18, 330, 92, 512, 38);
             ctx.lineTo(512, 128);
             ctx.lineTo(0, 128);
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 24px Orbitron, sans-serif';
-            ctx.fillText('ELEC-CITY  ZERO EMISSION ⚡', 26, 98);
+            // 실제 버스 측면 몰딩 & 리플렉터 라인
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(0, 114, 512, 6);
+
+            ctx.fillStyle = spec.id === 'express_red' ? '#0f172a' : '#ffffff';
+            ctx.font = '900 22px Orbitron, sans-serif';
+            const sideText = spec.id === 'city_ev'
+                ? 'ELEC-CITY  ZERO EMISSION ⚡'
+                : (spec.id === 'express_red' ? 'METROPOLITAN EXPRESS M-BUS' : 'PRIME LINER  PRESTIGE CLASS');
+            ctx.fillText(sideText, 24, 96);
 
             return new THREE.CanvasTexture(canvas);
         }
@@ -1224,37 +1478,37 @@
             const borderDist = maxExtent + ROAD_WIDTH / 2 + 3;
             const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
 
-            const gateHalfWidth = 12;
-            const northSegWidth = borderDist - gateHalfWidth;
-            const northWallLeft = new THREE.Mesh(new THREE.BoxGeometry(northSegWidth, 2.5, 2), wallMat);
-            northWallLeft.position.set(-(gateHalfWidth + northSegWidth / 2), 1.25, -borderDist);
-            const northWallRight = new THREE.Mesh(new THREE.BoxGeometry(northSegWidth, 2.5, 2), wallMat);
-            northWallRight.position.set(gateHalfWidth + northSegWidth / 2, 1.25, -borderDist);
-
-            const southWall = new THREE.Mesh(new THREE.BoxGeometry(borderDist * 2, 2.5, 2), wallMat);
-            southWall.position.set(0, 1.25, borderDist);
-            const eastWall = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, borderDist * 2), wallMat);
-            eastWall.position.set(borderDist, 1.25, 0);
-            const westWall = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, borderDist * 2), wallMat);
-            westWall.position.set(-borderDist, 1.25, 0);
-            scene.add(northWallLeft, northWallRight, southWall, eastWall, westWall);
-
-            // 각 정류장 위치에 버스 쉘터(승강장 표지판) 설치
+            // 모든 노선의 정류장 위치에 실제 버스 쉘터(승강장 지붕 + 노선안내판 + 벤치) 설치
             const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
-            const signBoardMat = new THREE.MeshStandardMaterial({ color: 0x2563eb });
-            busStops.forEach(stop => {
-                const shelterGroup = new THREE.Group();
-                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.6, 8), poleMat);
-                pole.position.y = 1.8;
-                const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.15), signBoardMat);
-                board.position.y = 3.1;
-                shelterGroup.add(pole, board);
+            const signBoardMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
+            const shelterGlassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45 });
+            const placedStopKeys = new Set();
 
-                // 도로 가장자리 쪽으로 살짝 오프셋
-                const offsetX = Math.abs(stop.x % BLOCK_SPACING) < 15 ? (stop.x >= 0 ? 2.4 : -2.4) : 0;
-                const offsetZ = Math.abs(stop.z % BLOCK_SPACING) < 15 ? (stop.z >= 0 ? 2.4 : -2.4) : 0;
-                shelterGroup.position.set(stop.x + offsetX, 0, stop.z + offsetZ);
-                scene.add(shelterGroup);
+            Object.values(ROUTES).forEach(rt => {
+                rt.stops.forEach(stop => {
+                    const key = `${stop.x.toFixed(1)}_${stop.z.toFixed(1)}`;
+                    if (placedStopKeys.has(key)) return;
+                    placedStopKeys.add(key);
+
+                    const shelterGroup = new THREE.Group();
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.6, 8), poleMat);
+                    pole.position.set(0, 1.8, -1.6);
+                    const board = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.1, 0.14), signBoardMat);
+                    board.position.set(0, 3.1, -1.6);
+
+                    // 승강장 캐노피 & 뒷벽 유리
+                    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 3.4), poleMat);
+                    canopy.position.set(0.4, 2.85, 0.2);
+                    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 3.0), shelterGlassMat);
+                    backGlass.position.set(1.05, 1.4, 0.2);
+
+                    shelterGroup.add(pole, board, canopy, backGlass);
+
+                    const offsetX = Math.abs(stop.x % BLOCK_SPACING) < 15 ? (stop.x >= 0 ? 2.4 : -2.4) : 0;
+                    const offsetZ = Math.abs(stop.z % BLOCK_SPACING) < 15 ? (stop.z >= 0 ? 2.4 : -2.4) : 0;
+                    shelterGroup.position.set(stop.x + offsetX, 0, stop.z + offsetZ);
+                    scene.add(shelterGroup);
+                });
             });
         }
 
@@ -1423,160 +1677,315 @@
         }
 
         function buildBusModel() {
-            busGroup = new THREE.Group();
+            if (!busGroup) {
+                busGroup = new THREE.Group();
+                scene.add(busGroup);
+            } else {
+                while (busGroup.children.length > 0) {
+                    busGroup.remove(busGroup.children[0]);
+                }
+            }
 
-            // 친환경 전기버스 전용 재질 (펄 화이트 + 에메랄드/시안 EV 리버리 + 파노라마 글래스)
+            const spec = VEHICLE_TYPES[selectedVehicleId];
+            const L = spec.bodyLength;
+            const halfL = L / 2;
+            const H = spec.bodyHeight;
+            const W = 2.58;
+            const halfW = W / 2;
+
             const liveryTex = createEvLiveryTexture();
-            const bodySideMat = new THREE.MeshStandardMaterial({ map: liveryTex, roughness: 0.28, metalness: 0.25 });
-            const bodyNavyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.3 });
-            const bodyWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.2 });
-            const evCyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-            const evGreenGlowMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
-            const hvOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
-            const glassMat = new THREE.MeshStandardMaterial({
-                color: 0x0f172a,
-                transparent: true,
-                opacity: 0.32,
-                roughness: 0.08,
-                metalness: 0.85
+            const bodySideMat = new THREE.MeshStandardMaterial({ map: liveryTex, roughness: 0.26, metalness: 0.25 });
+            const bodyMainMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(spec.primaryHex),
+                roughness: 0.28,
+                metalness: 0.25
             });
+            const bodyDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.35 });
+            const trimAccentMat = new THREE.MeshBasicMaterial({ color: spec.accentColor });
+            const drlMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 });
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: 0x0a1220,
+                transparent: true,
+                opacity: spec.highDeck ? 0.46 : 0.32,
+                roughness: 0.06,
+                metalness: 0.88
+            });
+            const tintBandMat = new THREE.MeshStandardMaterial({ color: 0x050811, roughness: 0.2 });
 
-            // 1. 저상 섀시 및 배터리 하부 언더커버
-            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.52, 10.7), bodyNavyMat);
-            chassis.position.set(0, 0.68, 0);
+            // 1. 저상/고상 일체형 모노코크 언더바디 & 범퍼 스커트
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, 0.56, L - 0.15), bodyDarkMat);
+            chassis.position.set(0, 0.66, 0);
             chassis.castShadow = true;
             busGroup.add(chassis);
 
-            // 2. 좌측 벽면 (EV 리버리 데칼 + 파노라마 저상 창문)
-            const leftLower = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.96, 10.5), bodySideMat);
-            leftLower.position.set(-1.22, 1.38, 0);
+            // 실제 버스 실내 바닥 데크 & 승하차 계단
+            const floorY = spec.highDeck ? 1.15 : 0.86;
+            const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.26, 0.14, L - 0.7), bodyDarkMat);
+            cabinFloor.position.set(0, floorY, 0.1);
+            busGroup.add(cabinFloor);
+
+            // 고상 광역/우등버스 전용 측면 하부 수하물 트렁크 도어 몰딩
+            if (spec.highDeck) {
+                for (let lz = -1.6; lz <= 1.8; lz += 1.7) {
+                    const bayL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.68, 1.55), bodyMainMat);
+                    bayL.position.set(-halfW + 0.01, 0.88, lz);
+                    const bayHandleL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.22), chromeMat);
+                    bayHandleL.position.set(-halfW, 0.65, lz);
+                    busGroup.add(bayL, bayHandleL);
+
+                    if (lz > -0.5) {
+                        const bayR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.68, 1.55), bodyMainMat);
+                        bayR.position.set(halfW - 0.01, 0.88, lz);
+                        busGroup.add(bayR);
+                    }
+                }
+            }
+
+            // 2. 좌측 차체 패널 + 개별 분할 파노라마 창틀(필러 포함)
+            const lowerSideH = spec.highDeck ? 1.18 : 0.94;
+            const lowerSideY = 0.92 + lowerSideH / 2;
+            const leftLower = new THREE.Mesh(new THREE.BoxGeometry(0.14, lowerSideH, L - 0.45), bodySideMat);
+            leftLower.position.set(-halfW + 0.07, lowerSideY, 0);
             leftLower.castShadow = true;
             busGroup.add(leftLower);
 
-            const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 9.7), glassMat);
-            leftGlass.position.set(-1.22, 2.44, 0.1);
-            busGroup.add(leftGlass);
+            const winBottomY = lowerSideY + lowerSideH / 2;
+            const winHeight = H - winBottomY - 0.22;
+            const winCenterY = winBottomY + winHeight / 2;
 
-            // 3. 우측 벽면 (승하차 출입문 공간 확보)
-            const rightFrontWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.96, 1.3), bodySideMat);
-            rightFrontWall.position.set(1.22, 1.38, -4.55);
-            const rightMidWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.96, 3.6), bodySideMat);
-            rightMidWall.position.set(1.22, 1.38, -0.9);
-            const rightRearWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.96, 3.2), bodySideMat);
-            rightRearWall.position.set(1.22, 1.38, 3.6);
-            busGroup.add(rightFrontWall, rightMidWall, rightRearWall);
+            // 좌측 연속 플러시 글래스 + 블랙 창틀 필러
+            const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(0.07, winHeight, L - 0.8), glassMat);
+            leftGlass.position.set(-halfW + 0.06, winCenterY, 0.1);
+            const leftTopSash = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, L - 0.5), tintBandMat);
+            leftTopSash.position.set(-halfW + 0.06, H - 0.25, 0.05);
+            busGroup.add(leftGlass, leftTopSash);
 
-            const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 9.7), glassMat);
-            rightGlass.position.set(1.22, 2.44, 0.1);
-            busGroup.add(rightGlass);
+            const bayCount = spec.sixWheels ? 6 : 5;
+            const baySpan = (L - 1.4) / bayCount;
+            for (let b = 0; b <= bayCount; b++) {
+                const pz = -halfL + 0.75 + b * baySpan;
+                const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.11, winHeight + 0.06, 0.12), tintBandMat);
+                pillarL.position.set(-halfW + 0.06, winCenterY, pz);
+                busGroup.add(pillarL);
+            }
 
-            // 앞/뒤 승하차 글라이딩 출입문
-            const doorMat = new THREE.MeshStandardMaterial({ color: 0x34d399, transparent: true, opacity: 0.72 });
-            doorFrontMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.05, 1.12), doorMat);
-            doorFrontMesh.position.set(1.24, 1.95, -3.3);
-            doorRearMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.05, 1.12), doorMat);
-            doorRearMesh.position.set(1.24, 1.95, 1.45);
+            // 3. 우측 차체 패널 (차종별 전중문 2도어 vs 전문 1도어 실차 구조)
+            const frontDoorZ = -halfL + 1.85;
+            const rearDoorZ = 1.35;
+
+            if (spec.dualDoors) {
+                const rSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, lowerSideH, 1.15), bodySideMat);
+                rSeg1.position.set(halfW - 0.07, lowerSideY, -halfL + 0.72);
+                const rSeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, lowerSideH, 3.35), bodySideMat);
+                rSeg2.position.set(halfW - 0.07, lowerSideY, -0.95);
+                const rSeg3 = new THREE.Mesh(new THREE.BoxGeometry(0.14, lowerSideH, halfL - 1.95), bodySideMat);
+                rSeg3.position.set(halfW - 0.07, lowerSideY, (1.95 + halfL) / 2 - 0.1);
+                busGroup.add(rSeg1, rSeg2, rSeg3);
+            } else {
+                const rSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, lowerSideH, 1.15), bodySideMat);
+                rSeg1.position.set(halfW - 0.07, lowerSideY, -halfL + 0.72);
+                const rSeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, lowerSideH, L - 2.65), bodySideMat);
+                rSeg2.position.set(halfW - 0.07, lowerSideY, 1.1);
+                busGroup.add(rSeg1, rSeg2);
+            }
+
+            const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.07, winHeight, L - 0.8), glassMat);
+            rightGlass.position.set(halfW - 0.06, winCenterY, 0.1);
+            const rightTopSash = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, L - 0.5), tintBandMat);
+            rightTopSash.position.set(halfW - 0.06, H - 0.25, 0.05);
+            busGroup.add(rightGlass, rightTopSash);
+
+            for (let b = 0; b <= bayCount; b++) {
+                const pz = -halfL + 0.75 + b * baySpan;
+                const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.11, winHeight + 0.06, 0.12), tintBandMat);
+                pillarR.position.set(halfW - 0.06, winCenterY, pz);
+                busGroup.add(pillarR);
+            }
+
+            // 승하차 글라이딩 도어 (고무 실링 테두리 + 투명 도어 유리)
+            function createBusDoor(zPos) {
+                const dGroup = new THREE.Group();
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.15, 1.14), bodyDarkMat);
+                const pane = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.12, 1.88, 0.94),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, roughness: 0.1 })
+                );
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 1.06), trimAccentMat);
+                bar.position.y = -0.05;
+                dGroup.add(frame, pane, bar);
+                dGroup.position.set(halfW - 0.04, 1.96, zPos);
+                return dGroup;
+            }
+
+            doorFrontMesh = createBusDoor(frontDoorZ);
+            doorRearMesh = createBusDoor(rearDoorZ);
+            if (!spec.dualDoors) {
+                doorRearMesh.visible = false;
+            }
             busGroup.add(doorFrontMesh, doorRearMesh);
 
-            // 4. 미래형 전기버스 전면 마스크, LED DRL 주간주행등 & 행선지 LED
-            const frontLower = new THREE.Mesh(new THREE.BoxGeometry(2.58, 1.05, 0.28), bodyWhiteMat);
-            frontLower.position.set(0, 1.42, -5.24);
-            frontLower.castShadow = true;
-            busGroup.add(frontLower);
+            // 4. 실제 한국 버스 전면부 (입체 범퍼, 라디에이터 그릴, 프로젝터 헤드램프, A필러, 대형 와이퍼)
+            const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.56, 0.44), bodyDarkMat);
+            frontBumper.position.set(0, 0.76, -halfL - 0.08);
+            frontBumper.castShadow = true;
 
-            const frontBlackMask = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.62, 0.08), bodyNavyMat);
-            frontBlackMask.position.set(0, 1.44, -5.36);
-            busGroup.add(frontBlackMask);
+            const bumperLip = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.1, 0.46), trimAccentMat);
+            bumperLip.position.set(0, 0.52, -halfL - 0.09);
 
-            // 전면 LED 시그니처 라이트 바 & 에코 에메랄드 배지
-            const frontLightBar = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.07, 0.06), evCyanGlowMat);
-            frontLightBar.position.set(0, 1.72, -5.39);
-            const frontEvBadge = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.06), evGreenGlowMat);
-            frontEvBadge.position.set(0, 1.38, -5.39);
-            busGroup.add(frontLightBar, frontEvBadge);
+            const frontApron = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.86, 0.32), bodyMainMat);
+            frontApron.position.set(0, 1.44, -halfL - 0.03);
+            frontApron.castShadow = true;
 
-            const frontWindshield = new THREE.Mesh(new THREE.BoxGeometry(2.44, 1.36, 0.1), glassMat);
-            frontWindshield.position.set(0, 2.56, -5.25);
-            frontWindshield.rotation.x = -0.09;
-            busGroup.add(frontWindshield);
+            // 블랙 인테이크 그릴 & 크롬 엠블럼 바
+            const frontGrille = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.52, 0.1), bodyDarkMat);
+            frontGrille.position.set(0, 1.38, -halfL - 0.16);
+            const chromeBar = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.07, 0.12), chromeMat);
+            chromeBar.position.set(0, 1.54, -halfL - 0.17);
+            const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 16), chromeMat);
+            emblem.rotation.x = Math.PI / 2;
+            emblem.position.set(0, 1.38, -halfL - 0.2);
 
-            // 전면 와이퍼 2개
-            const wiperMat = new THREE.MeshStandardMaterial({ color: 0x090d16 });
-            const wiperL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.04), wiperMat);
-            wiperL.position.set(-0.55, 1.96, -5.33);
-            wiperL.rotation.z = 0.12;
-            const wiperR = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.04), wiperMat);
-            wiperR.position.set(0.55, 1.96, -5.33);
-            wiperR.rotation.z = 0.12;
-            busGroup.add(wiperL, wiperR);
+            busGroup.add(frontBumper, bumperLip, frontApron, frontGrille, chromeBar, emblem);
 
-            // 전면 LED 행선판
-            const ledTex = createBusSignTexture();
-            const ledBoard = new THREE.Mesh(
-                new THREE.BoxGeometry(2.14, 0.36, 0.14),
-                new THREE.MeshBasicMaterial({ map: ledTex })
-            );
-            ledBoard.position.set(0, 3.3, -5.2);
-            busGroup.add(ledBoard);
+            // 프로젝터 헤드램프 + LED 주간주행등(DRL) + 안개등
+            [-1, 1].forEach(side => {
+                const hlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.24, 0.12), bodyDarkMat);
+                hlHousing.position.set(side * 0.96, 1.16, -halfL - 0.16);
 
-            // 5. 후면부 및 후면 LED 라이트 바
-            const rearWall = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.45, 0.24), bodyWhiteMat);
-            rearWall.position.set(0, 2.15, 5.24);
-            rearWall.castShadow = true;
-            busGroup.add(rearWall);
+                const hlLens = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.14), drlMat);
+                hlLens.position.set(side * 0.96, 1.15, -halfL - 0.17);
 
-            const rearEvTrim = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.08), evGreenGlowMat);
-            rearEvTrim.position.set(0, 1.55, 5.35);
-            busGroup.add(rearEvTrim);
+                const drlStrip = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.05, 0.14), trimAccentMat);
+                drlStrip.position.set(side * 0.96, 1.25, -halfL - 0.17);
 
-            // 6. 지붕 & 전기버스 전용 루프 배터리 팩 모듈 (고전압 오렌지 케이블 포인트 포함)
-            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 10.7), bodyWhiteMat);
-            roof.position.set(0, 3.46, 0);
-            roof.castShadow = true;
-            busGroup.add(roof);
+                const fogLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12), drlMat);
+                fogLamp.rotation.x = Math.PI / 2;
+                fogLamp.position.set(side * 1.02, 0.78, -halfL - 0.28);
 
-            // 루프 전방/중앙 대용량 리튬이온 배터리 팩 2기
-            [-2.4, 0.6].forEach(bz => {
-                const batPod = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.42, 2.4), bodyWhiteMat);
-                batPod.position.set(0, 3.74, bz);
-                batPod.castShadow = true;
-
-                const batSideStripe = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 2.3), evGreenGlowMat);
-                batSideStripe.position.set(0, 3.72, bz);
-
-                const hvCable = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 2.55), hvOrangeMat);
-                hvCable.position.set(0.65, 3.62, bz);
-
-                busGroup.add(batPod, batSideStripe, hvCable);
+                busGroup.add(hlHousing, hlLens, drlStrip, fogLamp);
             });
 
-            // 후방 루프 공조 유닛
-            const acUnit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.34, 1.9), bodyNavyMat);
-            acUnit.position.set(0, 3.7, 3.3);
-            busGroup.add(acUnit);
+            // 대형 곡면 파노라마 전면 유리 & 좌우 A필러 & 상단 선바이저 틴팅
+            const frontWindshieldH = H - 1.98;
+            const frontWindshield = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, frontWindshieldH, 0.1), glassMat);
+            frontWindshield.position.set(0, 1.86 + frontWindshieldH / 2, -halfL - 0.04);
+            frontWindshield.rotation.x = -0.08;
 
-            // 7. 프로젝터 헤드라이트 & 풀 LED 후미등
-            const headLightMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
-            const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.1), headLightMat);
-            hlLeft.position.set(-0.92, 1.15, -5.36);
-            const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.1), headLightMat);
-            hlRight.position.set(0.92, 1.15, -5.36);
-            busGroup.add(hlLeft, hlRight);
+            const sunVisor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.12, 0.26, 0.12), tintBandMat);
+            sunVisor.position.set(0, H - 0.26, -halfL - 0.09);
+            sunVisor.rotation.x = -0.08;
 
+            [-1, 1].forEach(side => {
+                const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, frontWindshieldH + 0.1, 0.16), bodyDarkMat);
+                aPillar.position.set(side * (halfW - 0.05), 1.86 + frontWindshieldH / 2, -halfL - 0.03);
+                aPillar.rotation.x = -0.08;
+                busGroup.add(aPillar);
+            });
+            busGroup.add(frontWindshield, sunVisor);
+
+            // 대형 버스 투피스 와이퍼
+            [-0.58, 0.58].forEach(wx => {
+                const wiperArm = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.045, 0.05), bodyDarkMat);
+                wiperArm.position.set(wx, 1.94, -halfL - 0.11);
+                wiperArm.rotation.z = 0.1;
+                busGroup.add(wiperArm);
+            });
+
+            // 전면 LED 행선지 전광판 + 측면 보조 LED 행선판
+            const ledTex = createBusSignTexture();
+            const ledMat = new THREE.MeshBasicMaterial({ map: ledTex });
+            const frontLedBoard = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.34, 0.14), ledMat);
+            frontLedBoard.position.set(0, H - 0.16, -halfL - 0.06);
+
+            const sideLedBoard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 1.35), ledMat);
+            sideLedBoard.position.set(halfW + 0.01, winBottomY + 0.22, -0.45);
+            busGroup.add(frontLedBoard, sideLedBoard);
+
+            // 5. 후면부 (엔진/모터 루버 그릴, 후면 유리, LED 테일램프, 번호판, 우등고속 스포일러)
+            const rearWall = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, H - 0.65, 0.26), bodyMainMat);
+            rearWall.position.set(0, 0.55 + (H - 0.65) / 2, halfL + 0.02);
+            rearWall.castShadow = true;
+
+            const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.52, 0.36), bodyDarkMat);
+            rearBumper.position.set(0, 0.74, halfL + 0.06);
+
+            const rearGrille = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.68, 0.08), bodyDarkMat);
+            rearGrille.position.set(0, 1.48, halfL + 0.14);
+
+            const plateMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.62, 0.22, 0.06),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            plateMesh.position.set(0, 1.04, halfL + 0.17);
+
+            const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.78, 0.08), glassMat);
+            rearGlass.position.set(0, H - 0.68, halfL + 0.13);
+
+            busGroup.add(rearWall, rearBumper, rearGrille, plateMesh, rearGlass);
+
+            if (spec.id === 'highway_luxury') {
+                const spoiler = new THREE.Mesh(new THREE.BoxGeometry(W + 0.04, 0.22, 0.48), bodyDarkMat);
+                spoiler.position.set(0, H + 0.12, halfL - 0.08);
+                busGroup.add(spoiler);
+            }
+
+            // 후면 세로형 멀티 LED 테일램프
             const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-            const tlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.1), tailLightMat);
-            tlLeft.position.set(-0.92, 1.2, 5.36);
-            const tlRight = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.1), tailLightMat);
-            tlRight.position.set(0.92, 1.2, 5.36);
-            busGroup.add(tlLeft, tlRight);
+            const turnSignalMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+            [-1, 1].forEach(side => {
+                const tlMain = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.1), tailLightMat);
+                tlMain.position.set(side * 1.12, 1.48, halfL + 0.14);
+                const tlTurn = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.1), turnSignalMat);
+                tlTurn.position.set(side * 1.12, 1.05, halfL + 0.14);
+                busGroup.add(tlMain, tlTurn);
+            });
 
-            // 8. 1인칭 운전석 인테리어 (대시보드, 실시간 디지털 계기판 스크린, 스티어링 휠, 격벽)
-            const dashMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
-            const dashboard = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.65, 0.78), dashMat);
-            dashboard.position.set(0, 1.62, -4.82);
-            busGroup.add(dashboard);
+            // 6. 라운드 루프 크라운 & 차종별 루프 유닛
+            const roofMain = new THREE.Mesh(new THREE.BoxGeometry(W + 0.04, 0.18, L + 0.06), bodyMainMat);
+            roofMain.position.set(0, H + 0.06, 0);
+            roofMain.castShadow = true;
 
-            // 1인칭 디지털 클러스터 스크린 (속도 & 배터리 실시간 표시)
+            const roofCrown = new THREE.Mesh(new THREE.BoxGeometry(W - 0.36, 0.12, L - 0.4), bodyMainMat);
+            roofCrown.position.set(0, H + 0.18, 0);
+            busGroup.add(roofMain, roofCrown);
+
+            if (spec.id === 'city_ev') {
+                const hvOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+                [-2.2, 0.8].forEach(bz => {
+                    const batPod = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.38, 2.3), bodyMainMat);
+                    batPod.position.set(0, H + 0.36, bz);
+                    const batStripe = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.09, 2.2), trimAccentMat);
+                    batStripe.position.set(0, H + 0.34, bz);
+                    const hvCable = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 2.45), hvOrangeMat);
+                    hvCable.position.set(0.65, H + 0.25, bz);
+                    busGroup.add(batPod, batStripe, hvCable);
+                });
+            } else {
+                const coachHvac = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.34, 4.4), bodyMainMat);
+                coachHvac.position.set(0, H + 0.34, -0.3);
+                const hvacVent = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.12, 4.1), bodyDarkMat);
+                hvacVent.position.set(0, H + 0.32, -0.3);
+                busGroup.add(coachHvac, hvacVent);
+            }
+
+            // 7. 1인칭 운전석 인테리어 (곡면 대시보드, 디지털 계기판, 스티어링 휠, 교통카드 단말기)
+            const dashGroup = new THREE.Group();
+            const dashboard = new THREE.Mesh(new THREE.BoxGeometry(W - 0.22, 0.62, 0.78), bodyDarkMat);
+            dashboard.position.set(0, 1.58, -halfL + 0.45);
+            dashGroup.add(dashboard);
+
+            // 교통카드 단말기 (앞문 옆)
+            const cardReader = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.14), bodyDarkMat);
+            cardReader.position.set(0.65, 1.98, -halfL + 0.78);
+            const nfcScreen = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.18, 0.02),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            nfcScreen.position.set(0.65, 1.98, -halfL + 0.86);
+            dashGroup.add(cardReader, nfcScreen);
+
+            // 1인칭 디지털 클러스터 스크린
             const clusterCanvas = document.createElement('canvas');
             clusterCanvas.width = 256;
             clusterCanvas.height = 128;
@@ -1585,103 +1994,121 @@
             updateDashboardClusterTexture();
 
             const clusterMesh = new THREE.Mesh(
-                new THREE.PlaneGeometry(0.44, 0.22),
+                new THREE.PlaneGeometry(0.46, 0.23),
                 new THREE.MeshBasicMaterial({ map: dashboardScreenTex })
             );
-            clusterMesh.position.set(-0.68, 2.02, -4.66);
+            clusterMesh.position.set(-0.68, 1.98, -halfL + 0.62);
             clusterMesh.rotation.x = -0.32;
-            busGroup.add(clusterMesh);
+            dashGroup.add(clusterMesh);
 
-            // 스티어링 휠 그룹
+            // 스티어링 컬럼 및 대형 버스 핸들
+            const steerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.48, 10), bodyDarkMat);
+            steerCol.position.set(-0.68, 1.82, -halfL + 0.72);
+            steerCol.rotation.x = -0.58;
+            dashGroup.add(steerCol);
+
             steeringWheelMesh = new THREE.Group();
             const rim = new THREE.Mesh(
-                new THREE.TorusGeometry(0.24, 0.028, 10, 24),
+                new THREE.TorusGeometry(0.25, 0.028, 10, 24),
                 new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.4 })
             );
-            const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.035, 0.025), dashMat);
-            const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.025), dashMat);
+            const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.036, 0.025), bodyDarkMat);
+            const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.23, 0.025), bodyDarkMat);
             spoke2.position.y = -0.11;
-            const hornPad = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 16), evGreenGlowMat);
+            const hornPad = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 16), trimAccentMat);
             hornPad.rotation.x = Math.PI / 2;
             steeringWheelMesh.add(rim, spoke1, spoke2, hornPad);
-            steeringWheelMesh.position.set(-0.68, 2.01, -4.42);
+            steeringWheelMesh.position.set(-0.68, 1.98, -halfL + 0.88);
             steeringWheelMesh.rotation.x = -0.58;
-            busGroup.add(steeringWheelMesh);
+            dashGroup.add(steeringWheelMesh);
+            busGroup.add(dashGroup);
 
-            // 좌우 대형 버스 사이드미러
-            const mirrorArmMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
-            const mirrorGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, metalness: 0.9, roughness: 0.1 });
+            // 8. 대형 버스 뿔 사이드미러 (주경 + 광각 보조미러)
+            const mirrorGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, metalness: 0.92, roughness: 0.08 });
+            [-1, 1].forEach(side => {
+                const mGroup = new THREE.Group();
+                const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.055, 0.055), bodyDarkMat);
+                const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.045, 0.045), bodyDarkMat);
+                lowerArm.position.set(side * -0.02, -0.34, 0);
 
-            const leftMirrorGroup = new THREE.Group();
-            const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.06), mirrorArmMat);
-            const lHousing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.12), mirrorArmMat);
-            lHousing.position.set(-0.22, -0.15, 0.05);
-            const lGlass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.02), mirrorGlassMat);
-            lGlass.position.set(-0.22, -0.15, 0.115);
-            leftMirrorGroup.add(lArm, lHousing, lGlass);
-            leftMirrorGroup.position.set(-1.32, 2.72, -5.05);
+                const housing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.12), bodyDarkMat);
+                housing.position.set(side * 0.22, -0.18, 0.05);
 
-            const rightMirrorGroup = new THREE.Group();
-            const rArm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.06), mirrorArmMat);
-            const rHousing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.12), mirrorArmMat);
-            rHousing.position.set(0.22, -0.15, 0.05);
-            const rGlass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.02), mirrorGlassMat);
-            rGlass.position.set(0.22, -0.15, 0.115);
-            rightMirrorGroup.add(rArm, rHousing, rGlass);
-            rightMirrorGroup.position.set(1.32, 2.72, -5.05);
-            busGroup.add(leftMirrorGroup, rightMirrorGroup);
+                const glass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.02), mirrorGlassMat);
+                glass.position.set(side * 0.22, -0.18, 0.115);
 
-            // 승객석 의자 및 실내 입석 손잡이 기둥(스탠션)
-            const seatMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
+                mGroup.add(upperArm, lowerArm, housing, glass);
+                mGroup.position.set(side * (halfW + 0.04), 2.68, -halfL + 0.28);
+                busGroup.add(mGroup);
+            });
+
+            // 9. 실내 승객 좌석 & 손잡이 기둥
+            const seatColor = spec.id === 'highway_luxury' ? 0xb45309 : (spec.id === 'express_red' ? 0x991b1b : 0x0284c7);
+            const seatMat = new THREE.MeshStandardMaterial({ color: seatColor, roughness: 0.55 });
             const poleMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.3 });
-            for (let sz = -2.2; sz <= 4.0; sz += 1.25) {
-                const leftSeat = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.52), seatMat);
-                leftSeat.position.set(-0.78, 1.32, sz);
+
+            for (let sz = -halfL + 3.1; sz <= halfL - 1.1; sz += 1.22) {
+                const leftSeat = new THREE.Mesh(new THREE.BoxGeometry(0.78, spec.highDeck ? 0.72 : 0.55, 0.52), seatMat);
+                leftSeat.position.set(-0.78, floorY + 0.38, sz);
                 busGroup.add(leftSeat);
 
-                if (sz > -0.5 && sz < 0.8 || sz > 2.2) {
-                    const rightSeat = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.52), seatMat);
-                    rightSeat.position.set(0.78, 1.32, sz);
+                if (!spec.dualDoors || sz > 2.2 || (sz > -0.3 && sz < 0.6)) {
+                    const rightSeat = new THREE.Mesh(new THREE.BoxGeometry(0.78, spec.highDeck ? 0.72 : 0.55, 0.52), seatMat);
+                    rightSeat.position.set(0.78, floorY + 0.38, sz);
                     busGroup.add(rightSeat);
                 }
 
-                if (Math.abs(sz % 2.5) < 0.6) {
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 8), poleMat);
-                    pole.position.set(-0.36, 2.2, sz);
+                if (!spec.highDeck && Math.abs(sz % 2.4) < 0.65) {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.35, 8), poleMat);
+                    pole.position.set(-0.36, floorY + 1.18, sz);
                     busGroup.add(pole);
                 }
             }
 
-            // 9. 바퀴 4개 (EV 블루 허브캡 디테일)
-            const tireGeo = new THREE.CylinderGeometry(0.54, 0.54, 0.34, 20);
+            // 10. 실제 대형 버스 휠 & 타이어 (휠 아치 + 멀티스포크 알로이 림 + 우등고속 3축 6바퀴 지원)
+            const tireGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.36, 24);
             tireGeo.rotateZ(Math.PI / 2);
-            const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
-            const hubGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.36, 12);
-            hubGeo.rotateZ(Math.PI / 2);
-            const hubMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.88 });
 
-            function createWheel() {
+            const rimGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.38, 18);
+            rimGeo.rotateZ(Math.PI / 2);
+            const hubGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.40, 12);
+            hubGeo.rotateZ(Math.PI / 2);
+
+            const archGeo = new THREE.CylinderGeometry(0.64, 0.64, 0.42, 20, 1, false, 0, Math.PI);
+            archGeo.rotateZ(Math.PI / 2);
+
+            function createWheelWithArch(xPos, zPos) {
                 const wGroup = new THREE.Group();
-                wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(hubGeo, hubMat));
+                const tire = new THREE.Mesh(tireGeo, tireMat);
+                const rim = new THREE.Mesh(rimGeo, chromeMat);
+                const hub = new THREE.Mesh(hubGeo, bodyDarkMat);
+                wGroup.add(tire, rim, hub);
+                wGroup.position.set(xPos, 0.56, zPos);
+
+                const arch = new THREE.Mesh(archGeo, bodyDarkMat);
+                arch.position.set(xPos, 0.56, zPos);
+                busGroup.add(arch);
+
                 return wGroup;
             }
 
-            frontLeftWheel = createWheel();
-            frontLeftWheel.position.set(-1.18, 0.54, -3.3);
+            const frontAxleZ = -halfL + 2.45;
+            const rearAxleZ = halfL - 2.35;
 
-            frontRightWheel = createWheel();
-            frontRightWheel.position.set(1.18, 0.54, -3.3);
-
-            const rearLeftWheel = createWheel();
-            rearLeftWheel.position.set(-1.18, 0.54, 3.1);
-
-            const rearRightWheel = createWheel();
-            rearRightWheel.position.set(1.18, 0.54, 3.1);
-
+            frontLeftWheel = createWheelWithArch(-1.16, frontAxleZ);
+            frontRightWheel = createWheelWithArch(1.16, frontAxleZ);
+            const rearLeftWheel = createWheelWithArch(-1.16, rearAxleZ);
+            const rearRightWheel = createWheelWithArch(1.16, rearAxleZ);
             busGroup.add(frontLeftWheel, frontRightWheel, rearLeftWheel, rearRightWheel);
 
+            if (spec.sixWheels) {
+                const tagLeftWheel = createWheelWithArch(-1.16, rearAxleZ + 1.28);
+                const tagRightWheel = createWheelWithArch(1.16, rearAxleZ + 1.28);
+                busGroup.add(tagLeftWheel, tagRightWheel);
+            }
+
             busGroup.position.set(busState.x, 0, busState.z);
-            scene.add(busGroup);
         }
 
         function buildBusStopMarker() {
@@ -2018,9 +2445,10 @@
         }
 
         function updateBusPhysics(dt) {
-            const accelForce = 13.5;
-            const brakeForce = 25.0;
-            const rollingFriction = 3.0;
+            const spec = VEHICLE_TYPES[selectedVehicleId];
+            const accelForce = spec.accelForce;
+            const brakeForce = 28.0;
+            const rollingFriction = 2.6;
             busState.isRegenerating = false;
 
             // 1. 배터리 0% 완전 방전 시 차량 정지 처리
@@ -2047,7 +2475,7 @@
                     showToast("출입문이 열려 있습니다! [E] 키를 눌러 문을 닫고 출발하세요.", "🚪");
                 }
             } else {
-                // 4. 정상 전기 모터 주행 및 회생제동
+                // 4. 최고속도 제한 없는 전기 모터 가속 및 회생제동
                 if (keys.brake) {
                     if (Math.abs(busState.speed) < 0.3) {
                         busState.speed = 0;
@@ -2059,14 +2487,16 @@
                     if (busState.speed < -0.2) {
                         busState.speed += brakeForce * dt;
                     } else {
-                        busState.speed = Math.min(busState.maxForwardSpeed, busState.speed + accelForce * dt);
+                        // 속도 상한 제한 없음 (무제한 가속)
+                        busState.speed += accelForce * dt;
                     }
                 } else if (keys.backward) {
                     if (busState.speed > 0.2) {
                         busState.speed -= brakeForce * dt;
                         busState.isRegenerating = true;
                     } else {
-                        busState.speed = Math.max(busState.maxReverseSpeed, busState.speed - (accelForce * 0.75) * dt);
+                        // 후진 속도도 제한 없이 가속
+                        busState.speed -= (accelForce * 0.78) * dt;
                     }
                 } else {
                     if (Math.abs(busState.speed) < 0.12) {
@@ -2079,11 +2509,11 @@
 
                 // 주행 전력 소모 및 회생제동 배터리 계산
                 if (busState.isRegenerating && busState.battery < 100) {
-                    busState.battery = Math.min(100, busState.battery + 0.18 * dt);
+                    busState.battery = Math.min(100, busState.battery + 0.22 * dt);
                 } else {
-                    const speedRatio = Math.abs(busState.speed) / busState.maxForwardSpeed;
-                    const throttleLoad = (keys.forward || keys.backward) ? 0.34 : 0.0;
-                    const drainRate = 0.06 + speedRatio * 0.56 + throttleLoad;
+                    const speedFactor = Math.min(2.2, Math.abs(busState.speed) / 30);
+                    const throttleLoad = (keys.forward || keys.backward) ? 0.30 : 0.0;
+                    const drainRate = 0.05 + speedFactor * 0.45 + throttleLoad;
                     busState.battery = Math.max(0, busState.battery - drainRate * dt);
                 }
 
@@ -2094,11 +2524,13 @@
                 }
             }
 
-            // 조향각 보간
-            const steerSpeed = 2.3;
+            // 초고속 주행 시 차체 안정성을 위한 감응형 조향각 보간
+            const steerSpeed = 2.4;
+            const highSpeedDamp = 1 + Math.abs(busState.speed) * 0.035;
+            const effectiveMaxSteer = busState.maxSteerAngle / highSpeedDamp;
             let targetSteer = 0;
-            if (keys.left) targetSteer = busState.maxSteerAngle;
-            if (keys.right) targetSteer = -busState.maxSteerAngle;
+            if (keys.left) targetSteer = effectiveMaxSteer;
+            if (keys.right) targetSteer = -effectiveMaxSteer;
 
             busState.steerAngle += (targetSteer - busState.steerAngle) * Math.min(1, steerSpeed * 4.5 * dt);
 
@@ -2136,17 +2568,28 @@
             }
 
             // 출입문 슬라이딩 애니메이션
+            const halfL = spec.bodyLength / 2;
+            const frontDoorBaseZ = -halfL + 1.85;
             const targetDoorAnim = busState.doorOpen ? 1 : 0;
             busState.doorAnimProgress += (targetDoorAnim - busState.doorAnimProgress) * Math.min(1, 8 * dt);
-            doorFrontMesh.position.z = -3.3 - busState.doorAnimProgress * 1.05;
-            doorRearMesh.position.z = 1.45 + busState.doorAnimProgress * 1.05;
+            doorFrontMesh.position.z = frontDoorBaseZ - busState.doorAnimProgress * 1.05;
+            doorRearMesh.position.z = 1.35 + busState.doorAnimProgress * 1.05;
 
-            // 디지털 계기판 및 사운드 업데이트
+            // 디지털 계기판 및 무제한 속도/오버드라이브 표시 업데이트
             const kmh = Math.round(Math.abs(busState.speed) * 3.6);
             document.getElementById('speed-value').textContent = kmh;
 
-            const rpmPct = Math.min(100, 10 + (Math.abs(busState.speed) / busState.maxForwardSpeed) * 90);
-            document.getElementById('rpm-bar').style.width = `${rpmPct}%`;
+            const overdriveBadge = document.getElementById('overdrive-badge');
+            if (overdriveBadge) {
+                overdriveBadge.classList.toggle('hidden', kmh < 120);
+            }
+
+            const rpmPct = Math.min(100, 10 + (kmh / 140) * 90);
+            const rpmBar = document.getElementById('rpm-bar');
+            rpmBar.style.width = `${rpmPct}%`;
+            rpmBar.className = kmh >= 120
+                ? "h-full bg-gradient-to-r from-sky-400 via-fuchsia-400 to-rose-500 transition-all duration-75"
+                : "h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-400 transition-all duration-75";
 
             const gearD = document.getElementById('gear-d');
             const gearN = document.getElementById('gear-n');
@@ -2280,13 +2723,14 @@
                     boardingPct.textContent = `${pct}%`;
 
                     if (pct >= 100) {
+                        const spec = VEHICLE_TYPES[selectedVehicleId];
                         isBoardingCompleteForCurrentStop = true;
                         boardingWrap.classList.add('hidden');
 
                         const alighting = Math.min(busState.passengers, Math.floor(Math.random() * 4) + 1);
                         const boarding = Math.floor(Math.random() * 6) + 2;
-                        busState.passengers = Math.max(1, Math.min(32, busState.passengers - alighting + boarding));
-                        const earned = boarding * 1500;
+                        busState.passengers = Math.max(1, Math.min(spec.capacity, busState.passengers - alighting + boarding));
+                        const earned = boarding * spec.farePerPax;
                         busState.fare += earned;
 
                         document.getElementById('passenger-count').textContent = busState.passengers;
@@ -2314,6 +2758,16 @@
         // 7. 1인칭 / 3인칭 카메라 컨트롤 및 미니맵
         // ==========================================
         function updateCamera(dt) {
+            const spec = VEHICLE_TYPES[selectedVehicleId];
+            const halfL = spec.bodyLength / 2;
+
+            // 초고속 주행 시 다이나믹 시야각(FOV) 확장 연출
+            const targetFov = 62 + Math.min(24, Math.abs(busState.speed) * 0.28);
+            if (Math.abs(camera.fov - targetFov) > 0.05) {
+                camera.fov += (targetFov - camera.fov) * Math.min(1, 6 * dt);
+                camera.updateProjectionMatrix();
+            }
+
             const forwardX = -Math.sin(busState.heading);
             const forwardZ = -Math.cos(busState.heading);
             const rightX = Math.cos(busState.heading);
@@ -2321,9 +2775,9 @@
 
             if (cameraMode === 1) {
                 // 1인칭 운전석 시점
-                const driverLocalForward = 4.05;
+                const driverLocalForward = halfL - 1.3;
                 const driverLocalRight = -0.68;
-                const driverEyeHeight = 2.48;
+                const driverEyeHeight = spec.highDeck ? 2.66 : 2.48;
 
                 const camX = busState.x + forwardX * driverLocalForward + rightX * driverLocalRight;
                 const camZ = busState.z + forwardZ * driverLocalForward + rightZ * driverLocalRight;
@@ -2342,7 +2796,7 @@
                 );
             } else {
                 // 3인칭 외부 추격 시점
-                const followDist = 14.5;
+                const followDist = 14.5 + (spec.sixWheels ? 1.2 : 0);
                 const followHeight = 6.2;
 
                 const orbitYaw = busState.heading + camYawOffset;
