@@ -357,9 +357,9 @@
                     <button type="button" id="route-card-city_loop" onclick="selectRoute('city_loop')" class="route-card text-left rounded-2xl p-3 border-2 border-sky-400 bg-sky-950/40 transition cursor-pointer">
                         <div class="flex items-center gap-1.5">
                             <span class="bg-blue-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">간선 472</span>
-                            <span class="text-xs font-black text-white">도심 순환</span>
+                            <span class="text-xs font-black text-white">도심 대순환</span>
                         </div>
-                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">서울역 → 숭례문 → 을지로 → 광화문 → 종로2가 → 강남역</div>
+                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">서울역 → 숭례문 → 을지로3가 → 광화문 → 서대문 → 여의도 → 강남역</div>
                     </button>
 
                     <button type="button" id="route-card-metro_express" onclick="selectRoute('metro_express')" class="route-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer">
@@ -367,7 +367,7 @@
                             <span class="bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">광역 M472</span>
                             <span class="text-xs font-black text-white">도심↔고속 급행</span>
                         </div>
-                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">강남역 → 서울역 → 외곽 고속도로 휴게소 → 회차광장 → 광화문</div>
+                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">강남역 → 서울역 → 외곽 고속도로 휴게소 → 종점 회차광장 → 광화문</div>
                     </button>
 
                     <button type="button" id="route-card-highway_shuttle" onclick="selectRoute('highway_shuttle')" class="route-card text-left rounded-2xl p-3 border-2 border-slate-700 bg-slate-900/70 hover:border-slate-500 transition cursor-pointer">
@@ -375,7 +375,7 @@
                             <span class="bg-amber-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">직통 7000</span>
                             <span class="text-xs font-black text-white">고속도로 셔틀</span>
                         </div>
-                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">북부 고속터미널 → 제1쉼터 → 종점 휴게소 충전소 → 서부 도심</div>
+                        <div class="text-[11px] text-slate-300 mt-1.5 leading-snug">북부 고속터미널 → 고속도로 제1쉼터 → 종점 휴게소 → 남부 터미널</div>
                     </button>
                 </div>
             </div>
@@ -484,23 +484,23 @@
                 highDeck: true
             }
         };
-
-        // 3종 버스 노선 데이터
+        // 3종 버스 노선 데이터 (정류장 간 장거리 주행이 가능하도록 광역 배치)
         const ROUTES = {
             city_loop: {
                 id: 'city_loop',
                 number: '472',
                 badgePrefix: '간선',
                 badgeClass: 'bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
-                subtitle: '서울 도심 순환',
+                subtitle: '서울 도심 대순환',
                 ledDest: '서울역 · 광화문 · 강남',
                 stops: [
-                    { name: "서울역 환승센터", x: 7.2, z: 20 },
-                    { name: "숭례문 · 남대문시장", x: 7.2, z: -40 },
-                    { name: "을지로입구 · 시청", x: -30, z: -67.2 },
-                    { name: "광화문 · 세종문화회관", x: -67.2, z: -20 },
-                    { name: "종로2가 사거리", x: -67.2, z: 45 },
-                    { name: "강남역 중앙차로", x: -20, z: 67.2 }
+                    { name: "서울역 환승센터", x: 7.2, z: -40 },
+                    { name: "숭례문 · 남대문시장", x: 177.2, z: -125 },
+                    { name: "을지로3가 · 종묘", x: 125, z: -262.2 },
+                    { name: "광화문 · 세종문화회관", x: -92.2, z: -210 },
+                    { name: "서대문 · 독립문역", x: -262.2, z: 40 },
+                    { name: "여의도 · 마포대교 북단", x: -125, z: 262.2 },
+                    { name: "강남역 중앙차로", x: 77.8, z: 120 }
                 ]
             },
             metro_express: {
@@ -511,11 +511,11 @@
                 subtitle: '도심 ↔ 외곽 고속급행',
                 ledDest: '강남 ↔ 외곽고속휴게소',
                 stops: [
-                    { name: "강남역 광역환승센터", x: -20, z: 67.2 },
-                    { name: "숭례문 · 서울역 북부", x: 7.2, z: -40 },
-                    { name: "외곽 고속도로 휴게소", x: 8.2, z: -460 },
-                    { name: "고속도로 종점 회차광장", x: -18, z: -742 },
-                    { name: "광화문 · 세종문화회관", x: -67.2, z: -20 }
+                    { name: "강남역 광역환승센터", x: 162.8, z: 140 },
+                    { name: "서울역 · 시청 광역정류장", x: 7.2, z: -120 },
+                    { name: "외곽 고속도로 제1휴게소", x: 8.2, z: -580 },
+                    { name: "고속도로 종점 회차광장", x: -18, z: -982 },
+                    { name: "광화문 · 광역환승센터", x: -177.2, z: -40 }
                 ]
             },
             highway_shuttle: {
@@ -526,10 +526,10 @@
                 subtitle: '외곽 고속도로 초고속 셔틀',
                 ledDest: '북부터미널 ↔ 종점휴게소',
                 stops: [
-                    { name: "북부 고속터미널 게이트", x: 7.2, z: -155 },
-                    { name: "고속도로 제1쉼터", x: 8.2, z: -460 },
-                    { name: "고속도로 종점 휴게소", x: -18, z: -742 },
-                    { name: "서부 도심 환승센터", x: -67.2, z: -20 }
+                    { name: "북부 고속터미널 게이트", x: 7.2, z: -220 },
+                    { name: "고속도로 제1쉼터", x: 8.2, z: -580 },
+                    { name: "고속도로 종점 휴게소", x: -18, z: -982 },
+                    { name: "남부 도심 종합터미널", x: -92.2, z: 210 }
                 ]
             }
         };
@@ -541,7 +541,7 @@
         // 전기버스 물리 & 배터리 상태 (최고속도 제한 없음)
         const busState = {
             x: 0,
-            z: 60,
+            z: 140,
             heading: 0,          // 라디안 (0 = -Z 북쪽 방향)
             speed: 0,            // m/s (상한/하한 제한 없음!)
             steerAngle: 0,
@@ -566,12 +566,12 @@
             brake: false
         };
 
-        // 도시 및 외곽 고속도로 상수
-        const BLOCK_SPACING = 60;
+        // 도시 및 외곽 고속도로 상수 (블록 간격 및 고속도로 연장 확장)
+        const BLOCK_SPACING = 85;
         const ROAD_WIDTH = 16;
-        const CITY_GRID_SIZE = 6; // -180 ~ +180 범위
+        const CITY_GRID_SIZE = 6; // -255 ~ +255 범위 (총 510m x 510m 도심)
         const HIGHWAY_WIDTH = 22;
-        const HIGHWAY_END_Z = -720;
+        const HIGHWAY_END_Z = -960;
 
         // 정류장 노선 진행 상태
         let currentStopIndex = 0;
@@ -584,9 +584,9 @@
 
         // 전기버스 급속 충전소 위치 (도심 2곳 + 외곽 고속도로 휴게소 1곳)
         const chargingStations = [
-            { name: "중앙 차고지 급속충전소", x: 51.2, z: 30, yaw: 0 },
-            { name: "서부 도심 EV 충전소", x: -51.2, z: -30, yaw: Math.PI },
-            { name: "고속도로 휴게소 초급속충전소", x: -28, z: -746, yaw: Math.PI / 2 }
+            { name: "동부 차고지 급속충전소", x: 76.2, z: 42.5, yaw: 0 },
+            { name: "서부 도심 EV 충전소", x: -76.2, z: -42.5, yaw: Math.PI },
+            { name: "고속도로 휴게소 초급속충전소", x: -28, z: -986, yaw: Math.PI / 2 }
         ];
         const chargerBeacons = [];
 
@@ -595,7 +595,7 @@
         let totalFreeDistance = 0;
         let guideGroup;
         const guideArrows = [];
-        const MAX_GUIDE_ARROWS = 56;
+        const MAX_GUIDE_ARROWS = 220;
         let currentGuidePath = [];
         // AI 차량, 보행자 및 건물 충돌 박스
         const aiVehicles = [];
@@ -1357,9 +1357,9 @@
             const canvas = document.getElementById('game-canvas');
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x8ec5fc);
-            scene.fog = new THREE.FogExp2(0x93c5fd, 0.0032);
+            scene.fog = new THREE.FogExp2(0x93c5fd, 0.0024);
 
-            camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 850);
+            camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 1150);
 
             renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1373,17 +1373,17 @@
             scene.add(hemiLight);
 
             const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
-            dirLight.position.set(110, 180, 95);
+            dirLight.position.set(140, 210, 120);
             dirLight.castShadow = true;
             dirLight.shadow.mapSize.width = 2048;
             dirLight.shadow.mapSize.height = 2048;
-            const d = 240;
+            const d = 310;
             dirLight.shadow.camera.left = -d;
             dirLight.shadow.camera.right = d;
             dirLight.shadow.camera.top = d;
             dirLight.shadow.camera.bottom = -d;
             dirLight.shadow.camera.near = 10;
-            dirLight.shadow.camera.far = 520;
+            dirLight.shadow.camera.far = 620;
             scene.add(dirLight);
 
             buildCityEnvironment();
@@ -1496,16 +1496,16 @@
                         continue;
                     }
 
-                    // 블록당 2~4개의 고층/중층 빌딩 생성
+                    // 블록당 4개의 고층/중층 빌딩 생성 (확장된 블록 크기에 맞춘 대형 단지)
                     const subOffsets = [
-                        [-10, -10], [10, -10],
-                        [-10, 10],  [10, 10]
+                        [-15, -15], [15, -15],
+                        [-15, 15],  [15, 15]
                     ];
 
                     subOffsets.forEach(([ox, oz], idx) => {
-                        const w = 15 + ((Math.abs(bx * 7 + bz * 3 + idx) % 4) * 1.1);
-                        const d = 15 + ((Math.abs(bx * 5 + bz * 11 + idx) % 4) * 1.1);
-                        const h = 18 + ((Math.abs(bx * 13 + bz * 17 + idx * 5) % 8) * 7.5);
+                        const w = 21 + ((Math.abs(bx * 7 + bz * 3 + idx) % 4) * 1.3);
+                        const d = 21 + ((Math.abs(bx * 5 + bz * 11 + idx) % 4) * 1.3);
+                        const h = 20 + ((Math.abs(bx * 13 + bz * 17 + idx * 5) % 8) * 8.0);
 
                         const tex = buildingTextures[(Math.abs(bx + bz + idx)) % buildingTextures.length];
                         const bMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.15 });
@@ -1543,10 +1543,6 @@
                 }
             }
 
-            // 도시 외곽 경계 가드레일 (북쪽 중앙 x=0 게이트는 외곽 고속도로 연결을 위해 개방!)
-            const borderDist = maxExtent + ROAD_WIDTH / 2 + 3;
-            const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-
             // 모든 노선의 정류장 위치에 실제 버스 쉘터(승강장 지붕 + 노선안내판 + 벤치) 설치
             const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
             const signBoardMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
@@ -1573,8 +1569,10 @@
 
                     shelterGroup.add(pole, board, canopy, backGlass);
 
-                    const offsetX = Math.abs(stop.x % BLOCK_SPACING) < 15 ? (stop.x >= 0 ? 2.4 : -2.4) : 0;
-                    const offsetZ = Math.abs(stop.z % BLOCK_SPACING) < 15 ? (stop.z >= 0 ? 2.4 : -2.4) : 0;
+                    const nearestRoadX = Math.round(stop.x / BLOCK_SPACING) * BLOCK_SPACING;
+                    const nearestRoadZ = Math.round(stop.z / BLOCK_SPACING) * BLOCK_SPACING;
+                    const offsetX = Math.abs(stop.x - nearestRoadX) < 15 ? (stop.x >= nearestRoadX ? 2.4 : -2.4) : 0;
+                    const offsetZ = Math.abs(stop.z - nearestRoadZ) < 15 ? (stop.z >= nearestRoadZ ? 2.4 : -2.4) : 0;
                     shelterGroup.position.set(stop.x + offsetX, 0, stop.z + offsetZ);
                     scene.add(shelterGroup);
                 });
@@ -1582,13 +1580,13 @@
         }
 
         function buildHighwayEnvironment() {
-            const highwayStartZ = -188;
+            const highwayStartZ = -263;
             const highwayLen = Math.abs(HIGHWAY_END_Z - highwayStartZ);
             const highwayCenterZ = (highwayStartZ + HIGHWAY_END_Z) / 2;
 
             // 외곽 자연 녹지 지대 (고속도로 좌우 잔디/산야)
             const countrysideMat = new THREE.MeshStandardMaterial({ color: 0x2e5a36, roughness: 0.95 });
-            const countrysidePlane = new THREE.Mesh(new THREE.PlaneGeometry(1800, highwayLen + 260), countrysideMat);
+            const countrysidePlane = new THREE.Mesh(new THREE.PlaneGeometry(2200, highwayLen + 320), countrysideMat);
             countrysidePlane.rotation.x = -Math.PI / 2;
             countrysidePlane.position.set(0, 0.01, highwayCenterZ - 60);
             countrysidePlane.receiveShadow = true;
@@ -1606,11 +1604,11 @@
             hwRoad.receiveShadow = true;
             scene.add(hwRoad);
 
-            // 고속도로 종점 회차로 & 휴게소 광장 (z = -715 ~ -775)
+            // 고속도로 종점 회차로 & 휴게소 광장 (z = -955 ~ -1015)
             const plazaMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
             const plaza = new THREE.Mesh(new THREE.PlaneGeometry(116, 64), plazaMat);
             plaza.rotation.x = -Math.PI / 2;
-            plaza.position.set(0, 0.035, -745);
+            plaza.position.set(0, 0.035, -985);
             plaza.receiveShadow = true;
             scene.add(plaza);
 
@@ -1619,7 +1617,7 @@
                 new THREE.BoxGeometry(44, 9, 14),
                 new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
             );
-            restBuilding.position.set(14, 4.5, -768);
+            restBuilding.position.set(14, 4.5, -1008);
             restBuilding.castShadow = true;
             scene.add(restBuilding);
 
@@ -1627,14 +1625,14 @@
                 new THREE.BoxGeometry(48, 1.2, 17),
                 new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 })
             );
-            restRoof.position.set(14, 9.4, -768);
+            restRoof.position.set(14, 9.4, -1008);
             scene.add(restRoof);
 
             buildingColliders.push({
                 minX: -10,
                 maxX: 38,
-                minZ: -776,
-                maxZ: -760
+                minZ: -1016,
+                maxZ: -1000
             });
 
             // 고속도로 좌우 가드레일 & 가로등 & 안내 표지판 아치
@@ -1648,7 +1646,7 @@
             rightRail.position.set(HIGHWAY_WIDTH / 2 + 0.6, 0.55, highwayCenterZ);
             scene.add(leftRail, rightRail);
 
-            for (let z = -210; z >= -700; z -= 45) {
+            for (let z = -285; z >= -940; z -= 50) {
                 [-1, 1].forEach(side => {
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 8.5, 8), lampPostMat);
                     pole.position.set(side * (HIGHWAY_WIDTH / 2 + 1.4), 4.25, z);
@@ -1663,7 +1661,7 @@
             // 대형 녹색 고속도로 문형 표지판 (입구 & 중간 지점)
             const signTex = createHighwaySignTexture();
             const signBoardMat = new THREE.MeshBasicMaterial({ map: signTex });
-            [-194, -410].forEach(sz => {
+            [-270, -610].forEach(sz => {
                 const gantryGroup = new THREE.Group();
                 const leftPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 8.5, 10), lampPostMat);
                 leftPillar.position.set(-HIGHWAY_WIDTH / 2 - 1.2, 4.25, 0);
@@ -1680,12 +1678,12 @@
 
             // 외곽 산봉우리 & 나무 풍경
             const hillMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.92 });
-            for (let i = 0; i < 18; i++) {
+            for (let i = 0; i < 20; i++) {
                 const side = i % 2 === 0 ? -1 : 1;
-                const hx = side * (85 + (i % 4) * 45);
-                const hz = -230 - i * 32;
-                const radius = 32 + (i % 3) * 16;
-                const height = 28 + (i % 4) * 14;
+                const hx = side * (95 + (i % 4) * 50);
+                const hz = -310 - i * 36;
+                const radius = 36 + (i % 3) * 18;
+                const height = 30 + (i % 4) * 15;
                 const hill = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), hillMat);
                 hill.position.set(hx, height / 2 - 1, hz);
                 scene.add(hill);
@@ -2340,7 +2338,7 @@
             const path = computeRoadGuidePath(busState.x, busState.z, targetStop.x, targetStop.z);
             currentGuidePath = path;
 
-            const spacing = 5.5;
+            const spacing = 6.5;
             let arrowIdx = 0;
             let accumulatedDist = 0;
 
@@ -2390,8 +2388,8 @@
             const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
             const maxCoord = (CITY_GRID_SIZE / 2) * BLOCK_SPACING;
 
-            // 1. 도심 AI 차량 (14대)
-            for (let i = 0; i < 14; i++) {
+            // 1. 도심 AI 차량 (16대)
+            for (let i = 0; i < 16; i++) {
                 const carGroup = new THREE.Group();
                 const color = carColors[i % carColors.length];
                 const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.35, metalness: 0.3 });
@@ -2406,7 +2404,7 @@
                 carGroup.add(body, cabin);
 
                 const isVertical = i % 2 === 0;
-                const roadLine = ((i % 5) - 2) * BLOCK_SPACING;
+                const roadLine = ((i % 7) - 3) * BLOCK_SPACING;
                 const dir = (i % 4 < 2) ? 1 : -1;
 
                 if (isVertical) {
@@ -2429,8 +2427,8 @@
                 });
             }
 
-            // 2. 외곽 고속도로 AI 차량 (6대, 고속 주행)
-            for (let h = 0; h < 6; h++) {
+            // 2. 외곽 고속도로 AI 차량 (8대, 고속 주행)
+            for (let h = 0; h < 8; h++) {
                 const carGroup = new THREE.Group();
                 const color = carColors[(h + 2) % carColors.length];
                 const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.3, metalness: 0.35 });
@@ -2443,7 +2441,7 @@
 
                 const dir = h % 2 === 0 ? -1 : 1;
                 const laneOffset = dir < 0 ? 4.2 : -4.2;
-                carGroup.position.set(laneOffset, 0, -220 - h * 75);
+                carGroup.position.set(laneOffset, 0, -295 - h * 80);
                 carGroup.rotation.y = dir > 0 ? Math.PI : 0;
 
                 scene.add(carGroup);
@@ -2479,8 +2477,8 @@
 
                 if (car.isHighway) {
                     car.mesh.position.z += car.dir * currentSpeed * dt;
-                    if (car.mesh.position.z < -705) car.mesh.position.z = -195;
-                    if (car.mesh.position.z > -195) car.mesh.position.z = -705;
+                    if (car.mesh.position.z < -945) car.mesh.position.z = -275;
+                    if (car.mesh.position.z > -275) car.mesh.position.z = -945;
                 } else if (car.isVertical) {
                     car.mesh.position.z += car.dir * currentSpeed * dt;
                     if (car.mesh.position.z > limit) car.mesh.position.z = -limit;
@@ -2505,8 +2503,8 @@
             const halfGrid = CITY_GRID_SIZE / 2;
             const sidewalkOffset = ROAD_WIDTH / 2 + 1.4; // 도로 가장자리 보도 위치 (9.4m)
 
-            // 도심 보도 및 횡단보도 주변에 30명의 보행자 배치
-            for (let i = 0; i < 30; i++) {
+            // 도심 보도 및 횡단보도 주변에 36명의 보행자 배치
+            for (let i = 0; i < 36; i++) {
                 const pedGroup = new THREE.Group();
                 const shirtMat = new THREE.MeshStandardMaterial({
                     color: shirtColors[i % shirtColors.length],
@@ -2535,8 +2533,8 @@
 
                 pedGroup.add(head, torso, leftLeg, rightLeg, leftArm, rightArm);
 
-                const bx = ((i % 4) - 2);
-                const bz = (Math.floor(i / 4) % 4) - 2;
+                const bx = ((i % 6) - 3);
+                const bz = (Math.floor(i / 6) % 6) - 3;
                 const blockCenterX = (bx + 0.5) * BLOCK_SPACING;
                 const blockCenterZ = (bz + 0.5) * BLOCK_SPACING;
                 const halfSpan = BLOCK_SPACING / 2 - sidewalkOffset;
@@ -2683,7 +2681,7 @@
                 // 주행 허용 영역 판정: (1) 도심 내부, (2) 북쪽 고속도로 회랑, (3) 고속도로 휴게소 회차 광장
                 const inCityZone = Math.abs(pt.x) <= maxCityLimit && Math.abs(pt.z) <= maxCityLimit;
                 const inHighwayCorridor = Math.abs(pt.x) <= (HIGHWAY_WIDTH / 2 - 1.3) && pt.z <= -maxCityLimit && pt.z >= HIGHWAY_END_Z;
-                const inRestAreaPlaza = Math.abs(pt.x) <= 55 && pt.z <= -714 && pt.z >= -775;
+                const inRestAreaPlaza = Math.abs(pt.x) <= 55 && pt.z <= -954 && pt.z >= -1015;
 
                 if (!inCityZone && !inHighwayCorridor && !inRestAreaPlaza) {
                     return true;
@@ -3199,7 +3197,7 @@
             const h = minimapCanvas.height;
             const cx = w / 2;
             const cy = h / 2;
-            const scale = 0.42;
+            const scale = 0.28;
 
             minimapCtx.clearRect(0, 0, w, h);
             minimapCtx.fillStyle = '#0f172a';
@@ -3233,7 +3231,7 @@
 
             // 북쪽 외곽 고속도로 & 휴게소 광장 그리기
             const hwX = (0 - busState.x) * scale;
-            const hwStartZ = (-180 - busState.z) * scale;
+            const hwStartZ = (-255 - busState.z) * scale;
             const hwEndZ = (HIGHWAY_END_Z - busState.z) * scale;
             minimapCtx.strokeStyle = '#475569';
             minimapCtx.lineWidth = HIGHWAY_WIDTH * scale;
