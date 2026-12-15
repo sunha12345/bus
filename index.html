@@ -316,6 +316,12 @@
             </div>
 
             <div class="flex flex-wrap justify-end gap-2">
+                <!-- 오토파일럿 전환 버튼 (F 키) -->
+                <button id="btn-auto-toggle" class="glass-panel control-btn rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-200 cursor-pointer">
+                    <span>🤖</span>
+                    <span id="hud-auto-text">오토: OFF (F)</span>
+                </button>
+
                 <!-- 운행 모드 전환 버튼 -->
                 <button id="btn-mode-toggle" class="glass-panel control-btn rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-300 cursor-pointer">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -346,6 +352,7 @@
                 <span><kbd>SPACE</kbd> 브레이크</span>
                 <span><kbd>E</kbd> 출입문</span>
                 <span><kbd>C</kbd> 전기충전</span>
+                <span><kbd>F</kbd> 오토(1:속도/2:완전)</span>
                 <span><kbd>V</kbd> 시점전환</span>
             </div>
         </div>
@@ -396,6 +403,7 @@
                 </div>
                 <div class="flex items-center justify-center gap-1.5 mt-0.5">
                     <span id="hud-gear" class="text-[11px] font-bold text-emerald-400">GEAR: P</span>
+                    <span id="hud-auto-badge" class="hidden text-[9px] font-black text-cyan-300 bg-slate-800 px-1.5 py-0.2 rounded">CRUISE</span>
                     <span id="hud-overdrive-badge" class="hidden text-[9px] font-black text-rose-400 bg-slate-800 px-1.5 py-0.2 rounded">OVERDRIVE</span>
                 </div>
             </div>
@@ -572,27 +580,27 @@
                 wheelbase: 6.6,
                 length: 11.8,
                 height: 3.35,
-                hasTagAxle: false,
-                dualDoor: false,
-                accelForce: 18.5,
-                farePerPax: 2800
-            },
-            express_gold: {
-                id: 'express_gold',
-                name: '프라임 라이너 우등',
-                shortName: '프리미엄 우등',
-                bodyColor: '#1e1b4b',
-                accentColor: '#f59e0b',
-                stripeColor: '#fde68a',
-                roofColor: '#0f172a',
-                wheelbase: 7.0,
-                length: 12.5,
-                height: 3.55,
-                hasTagAxle: true,
-                dualDoor: false,
-                accelForce: 22.0,
-                farePerPax: 5500
-            }
+        // 전기버스 물리 & 배터리 상태 (최고속도 제한 없음 + 출발 초반 점진적 가속 + 오토파일럿)
+        const busState = {
+            x: 0,
+            z: 210,
+            heading: 0,          // 라디안 (0 = -Z 북쪽 방향)
+            speed: 0,            // m/s (상한/하한 제한 없음)
+            throttleRamp: 0,     // 출발 초반 부드러운 가속 램프 (0 ~ 1)
+            steerAngle: 0,
+            maxSteerAngle: 0.76, // 회전 성능 향상을 위한 확장 조향각 (~43.5도)
+            doorOpen: false,
+            doorAnimProgress: 0,
+            passengers: 4,
+            fare: 6000,
+            safetyScore: 1000,
+            battery: 85.0,
+            isCharging: false,
+            activeChargerIndex: -1,
+            isRegenerating: false,
+            autoMode: 'off',     // 'off' (원래대로), 'cruise' (1번: 속도 고정), 'full' (2번: 완전 오토)
+            cruiseTargetSpeed: 0,
+            freeAutoTarget: null
         };
 
         // 3종 버스 노선 데이터 (1,050m x 1,050m 메가 도심 + 1.65km 고속도로 광역 배치)
@@ -1094,9 +1102,12 @@
 
             ctx.fillStyle = busState.isCharging ? '#34d399' : (busState.doorOpen ? '#fbbf24' : '#7dd3fc');
             ctx.font = 'bold 12px sans-serif';
+            const autoLabel = busState.autoMode === 'cruise'
+                ? ' [1:속도고정]'
+                : (busState.autoMode === 'full' ? ' [2:완전오토]' : '');
             const statusLine = busState.isCharging
                 ? '급속 충전 중...'
-                : (busState.doorOpen ? '출입문 개방 (출발금지)' : '모터 정상 · 속도무제한');
+                : (busState.doorOpen ? '출입문 개방 (출발금지)' : `모터 정상${autoLabel}`);
             ctx.fillText(statusLine, 18, 114);
 
             if (dashScreenTex) dashScreenTex.needsUpdate = true;
@@ -2356,6 +2367,224 @@
             }
         }
 
+        function normalizeAngle(angle) {
+            while (angle > Math.PI) angle -= Math.PI * 2;
+            while (angle < -Math.PI) angle += Math.PI * 2;
+            return angle;
+        }
+
+        function setAutoMode(newMode, silent = false) {
+            if (newMode !== 'off' && busState.battery <= 0) {
+                if (!silent) showToast("배터리가 0% 방전되어 오토 기능을 켤 수 없습니다!", "🪫");
+                busState.autoMode = 'off';
+                return;
+            }
+
+            busState.autoMode = newMode;
+            if (newMode === 'cruise') {
+                if (busState.isCharging) {
+                    busState.isCharging = false;
+                    busState.activeChargerIndex = -1;
+                }
+                if (busState.doorOpen) {
+                    busState.doorOpen = false;
+                    SoundFX.playDoor();
+                }
+                busState.cruiseTargetSpeed = Math.abs(busState.speed) >= 2.0 ? busState.speed : (50 / 3.6);
+                if (!silent) {
+                    const targetKmh = Math.round(Math.abs(busState.cruiseTargetSpeed) * 3.6);
+                    showToast(`🤖 [1단계] 속도 고정 ON (${targetKmh} km/h 유지 · A/D로 조향)`, "🧭");
+                }
+            } else if (newMode === 'full') {
+                if (busState.isCharging) {
+                    busState.isCharging = false;
+                    busState.activeChargerIndex = -1;
+                }
+                busState.freeAutoTarget = null;
+                if (!silent) {
+                    showToast("🤖 [2단계] 완전 오토 ON (자동 조향 · 가감속 · 정류장 자동 정차)", "🤖");
+                }
+            } else {
+                busState.freeAutoTarget = null;
+                if (!silent) {
+                    showToast("🎮 [3단계] 오토 OFF - 원래대로 수동 운전으로 전환되었습니다.", "🚌");
+                }
+            }
+        }
+
+        function cycleAutoMode() {
+            if (busState.autoMode === 'off') {
+                setAutoMode('cruise');
+            } else if (busState.autoMode === 'cruise') {
+                setAutoMode('full');
+            } else {
+                setAutoMode('off');
+            }
+        }
+
+        function getFreeAutoLookahead() {
+            const maxGridCoord = (CITY_GRID_SIZE / 2) * BLOCK_SPACING;
+            const onHighway = busState.z < -maxGridCoord - 5;
+
+            if (onHighway) {
+                if (busState.z <= -1645) {
+                    // 고속도로 종점 휴게소 회차
+                    return { x: busState.x < 0 ? 4.2 : -4.2, z: -1580, isCorner: true };
+                }
+                const headingNorth = Math.cos(busState.heading) >= 0;
+                const laneX = headingNorth ? 4.2 : -4.2;
+                const nextZ = headingNorth
+                    ? Math.max(-1660, busState.z - 28)
+                    : Math.min(-maxGridCoord + 20, busState.z + 28);
+                return { x: laneX, z: nextZ, isCorner: false };
+            }
+
+            const snapX = Math.max(-maxGridCoord, Math.min(maxGridCoord, Math.round(busState.x / BLOCK_SPACING) * BLOCK_SPACING));
+            const snapZ = Math.max(-maxGridCoord, Math.min(maxGridCoord, Math.round(busState.z / BLOCK_SPACING) * BLOCK_SPACING));
+
+            if (!busState.freeAutoTarget || Math.hypot(busState.x - busState.freeAutoTarget.x, busState.z - busState.freeAutoTarget.z) < 16) {
+                const dirs = [
+                    { dx: 0, dz: -1 }, // 북
+                    { dx: 1, dz: 0 },  // 동
+                    { dx: 0, dz: 1 },  // 남
+                    { dx: -1, dz: 0 }  // 서
+                ];
+                const fwdX = -Math.sin(busState.heading);
+                const fwdZ = -Math.cos(busState.heading);
+
+                const validDirs = dirs.filter(d => {
+                    const nx = snapX + d.dx * BLOCK_SPACING;
+                    const nz = snapZ + d.dz * BLOCK_SPACING;
+                    const dot = d.dx * fwdX + d.dz * fwdZ;
+                    return Math.abs(nx) <= maxGridCoord && Math.abs(nz) <= maxGridCoord && dot > -0.4;
+                });
+
+                let chosen = validDirs[0] || dirs[0];
+                if (validDirs.length > 0) {
+                    const straight = validDirs.find(d => (d.dx * fwdX + d.dz * fwdZ) > 0.75);
+                    if (straight && Math.random() < 0.72) {
+                        chosen = straight;
+                    } else {
+                        chosen = validDirs[Math.floor(Math.random() * validDirs.length)];
+                    }
+                }
+
+                // 우측 차선 오프셋 적용
+                const laneOffsetX = chosen.dz !== 0 ? (chosen.dz < 0 ? 3.6 : -3.6) : 0;
+                const laneOffsetZ = chosen.dx !== 0 ? (chosen.dx > 0 ? 3.6 : -3.6) : 0;
+
+                busState.freeAutoTarget = {
+                    x: snapX + chosen.dx * BLOCK_SPACING + laneOffsetX,
+                    z: snapZ + chosen.dz * BLOCK_SPACING + laneOffsetZ
+                };
+            }
+
+            const distToTarget = Math.hypot(busState.freeAutoTarget.x - busState.x, busState.freeAutoTarget.z - busState.z);
+            return {
+                x: busState.freeAutoTarget.x,
+                z: busState.freeAutoTarget.z,
+                isCorner: distToTarget < 24
+            };
+        }
+
+        function computeFullAutopilotControls(dt) {
+            const spec = VEHICLE_TYPES[selectedVehicleId];
+            const sinH = Math.sin(busState.heading);
+            const cosH = Math.cos(busState.heading);
+
+            let lookaheadPt = null;
+            let desiredSpeed = busState.z < -530 ? 25.0 : 15.5;
+            let shouldOpenDoorAtStop = false;
+
+            if (gameMode === 'objective') {
+                const targetStop = busStops[currentStopIndex];
+                const distToStop = Math.hypot(busState.x - targetStop.x, busState.z - targetStop.z);
+                const path = currentGuidePath.length > 1
+                    ? currentGuidePath
+                    : computeRoadGuidePath(busState.x, busState.z, targetStop.x, targetStop.z);
+
+                // 경로 상 전방 16m 지점 탐색
+                let remain = 16.0;
+                lookaheadPt = { x: targetStop.x, z: targetStop.z };
+                for (let i = 0; i < path.length - 1; i++) {
+                    const segLen = Math.hypot(path[i + 1].x - path[i].x, path[i + 1].z - path[i].z);
+                    if (segLen >= remain) {
+                        const t = remain / Math.max(0.01, segLen);
+                        lookaheadPt = {
+                            x: path[i].x + (path[i + 1].x - path[i].x) * t,
+                            z: path[i].z + (path[i + 1].z - path[i].z) * t
+                        };
+                        break;
+                    }
+                    remain -= segLen;
+                }
+
+                if (distToStop < 6.2) {
+                    desiredSpeed = 0;
+                    shouldOpenDoorAtStop = true;
+                } else if (distToStop < 44.0) {
+                    desiredSpeed = Math.max(3.2, (distToStop / 44.0) * 14.5);
+                }
+            } else {
+                const freePt = getFreeAutoLookahead();
+                lookaheadPt = { x: freePt.x, z: freePt.z };
+                if (freePt.isCorner) desiredSpeed = Math.min(desiredSpeed, 9.5);
+            }
+
+            // 조향 목표각 계산 (Pure Pursuit)
+            let desiredSteer = 0;
+            if (lookaheadPt) {
+                const tx = lookaheadPt.x - busState.x;
+                const tz = lookaheadPt.z - busState.z;
+                const targetHeading = Math.atan2(-tx, -tz);
+                const headingErr = normalizeAngle(targetHeading - busState.heading);
+
+                if (Math.abs(headingErr) > 0.38 && desiredSpeed > 0) {
+                    desiredSpeed = Math.min(desiredSpeed, 9.2);
+                }
+                desiredSteer = Math.max(
+                    -busState.maxSteerAngle,
+                    Math.min(busState.maxSteerAngle, headingErr * 1.35)
+                );
+            }
+
+            // 정류장 자동 개문 승하차 처리
+            if (shouldOpenDoorAtStop && Math.abs(busState.speed) < 0.3) {
+                if (!busState.doorOpen && !isBoardingCompleteForCurrentStop) {
+                    busState.doorOpen = true;
+                    SoundFX.playDoor();
+                    showToast("🤖 완전 오토 정차: 출입문을 열고 승객 승하차를 진행합니다.", "🚪");
+                }
+            } else if (busState.doorOpen && !shouldOpenDoorAtStop) {
+                busState.doorOpen = false;
+                SoundFX.playDoor();
+            }
+
+            // 전방 AI 차량 및 보행자 충돌 방지 감속
+            for (let i = 0; i < aiVehicles.length; i++) {
+                const car = aiVehicles[i];
+                const dx = car.mesh.position.x - busState.x;
+                const dz = car.mesh.position.z - busState.z;
+                const fwd = -dx * sinH - dz * cosH;
+                const lat = dx * cosH - dz * sinH;
+                if (fwd > 0 && fwd < 22 && Math.abs(lat) < 2.6) {
+                    desiredSpeed = fwd < 10.5 ? 0 : Math.min(desiredSpeed, 5.0);
+                }
+            }
+            for (let j = 0; j < pedestrians.length; j++) {
+                const ped = pedestrians[j];
+                const dx = ped.x - busState.x;
+                const dz = ped.z - busState.z;
+                const fwd = -dx * sinH - dz * cosH;
+                const lat = dx * cosH - dz * sinH;
+                if (fwd > 0 && fwd < 15 && Math.abs(lat) < 2.8) {
+                    desiredSpeed = 0;
+                }
+            }
+
+            return { desiredSpeed, desiredSteer };
+        }
+
         function updateBusPhysics(dt) {
             const spec = VEHICLE_TYPES[selectedVehicleId];
             const accelForce = spec.accelForce;
@@ -2368,6 +2597,7 @@
             if (busState.battery <= 0) {
                 busState.battery = 0;
                 busState.throttleRamp = 0;
+                if (busState.autoMode !== 'off') setAutoMode('off', true);
                 if (Math.abs(busState.speed) < 0.12) {
                     busState.speed = 0;
                 } else {
@@ -2376,6 +2606,23 @@
                 if (deadBanner) deadBanner.classList.remove('hidden');
             } else {
                 if (deadBanner) deadBanner.classList.add('hidden');
+
+                let autoControl = null;
+                if (busState.autoMode === 'full') {
+                    if (keys.brake) {
+                        setAutoMode('off', true);
+                        showToast("브레이크 입력으로 완전 오토가 해제되었습니다.", "🛑");
+                    } else {
+                        autoControl = computeFullAutopilotControls(dt);
+                    }
+                } else if (busState.autoMode === 'cruise') {
+                    if (keys.brake || keys.backward) {
+                        setAutoMode('off', true);
+                        showToast("제동/후진 입력으로 속도 고정이 해제되었습니다.", "🛑");
+                    } else if (keys.forward) {
+                        busState.cruiseTargetSpeed += (accelForce * 0.65) * dt;
+                    }
+                }
 
                 if (busState.isCharging) {
                     busState.speed = 0;
@@ -2387,12 +2634,52 @@
                 } else if (busState.doorOpen) {
                     busState.speed = 0;
                     busState.throttleRamp = 0;
-                    if ((keys.forward || keys.backward) && performance.now() - lastDoorBlockWarnTime > 2000) {
+                    if ((keys.forward || keys.backward) && busState.autoMode !== 'full' && performance.now() - lastDoorBlockWarnTime > 2000) {
                         lastDoorBlockWarnTime = performance.now();
                         showToast("출입문이 열려 있습니다! [E] 키를 눌러 문을 닫고 출발하세요.", "🚪");
                     }
+                } else if (busState.autoMode === 'full' && autoControl) {
+                    // 2단계: 완전 오토 가감속 제어
+                    const speedDiff = autoControl.desiredSpeed - busState.speed;
+                    if (autoControl.desiredSpeed === 0 && Math.abs(busState.speed) < 0.25) {
+                        busState.speed = 0;
+                        busState.throttleRamp = 0;
+                    } else if (speedDiff > 0.2) {
+                        busState.throttleRamp = Math.min(1, busState.throttleRamp + dt * 1.3);
+                        const lowSpeedFactor = 0.35 + 0.65 * Math.min(1, Math.abs(busState.speed) / 11.0);
+                        busState.speed += accelForce * lowSpeedFactor * Math.min(1, speedDiff / 3.0) * dt;
+                    } else if (speedDiff < -0.25) {
+                        busState.throttleRamp = 0;
+                        const decel = Math.min(brakeForce * 0.85, Math.abs(speedDiff) * 3.2);
+                        busState.speed = Math.max(0, busState.speed - decel * dt);
+                        if (busState.speed > 2.5) busState.isRegenerating = true;
+                    }
+
+                    const batteryLoad = busState.speed > 0.5 ? 0.28 + Math.min(1.6, busState.speed / 30) * 0.4 : 0.04;
+                    if (busState.isRegenerating && busState.battery < 100) {
+                        busState.battery = Math.min(100, busState.battery + 0.22 * dt);
+                    } else {
+                        busState.battery = Math.max(0, busState.battery - batteryLoad * dt);
+                    }
+                } else if (busState.autoMode === 'cruise') {
+                    // 1단계: 속도 고정 (크루즈 컨트롤) 제어
+                    const speedDiff = busState.cruiseTargetSpeed - busState.speed;
+                    if (Math.abs(speedDiff) < 0.12) {
+                        busState.speed = busState.cruiseTargetSpeed;
+                    } else if (speedDiff > 0) {
+                        busState.throttleRamp = Math.min(1, busState.throttleRamp + dt * 1.2);
+                        const lowSpeedFactor = 0.32 + 0.68 * Math.min(1, Math.abs(busState.speed) / 12.0);
+                        busState.speed += accelForce * lowSpeedFactor * Math.min(1, speedDiff / 2.5) * dt;
+                    } else {
+                        busState.speed += Math.max(-brakeForce * 0.6, speedDiff * 2.5) * dt;
+                        if (Math.abs(busState.speed) > 2.5) busState.isRegenerating = true;
+                    }
+
+                    const speedFactor = Math.min(2.2, Math.abs(busState.speed) / 30);
+                    const drainRate = 0.05 + speedFactor * 0.45 + 0.22;
+                    busState.battery = Math.max(0, busState.battery - drainRate * dt);
                 } else {
-                    // 출발 초반에는 속도가 부드럽고 천천히 증가하고, 이후 최고속도 제한 없이 가속
+                    // 3단계 / 기본: 수동 운전 (출발 초반에는 속도가 부드럽고 천천히 증가하고, 이후 최고속도 제한 없이 가속)
                     if ((keys.forward || keys.backward) && !keys.brake) {
                         busState.throttleRamp = Math.min(1, busState.throttleRamp + dt * 1.15);
                     } else {
@@ -2449,11 +2736,16 @@
                 }
             }
 
-            // 조향 처리
-            const speedAssist = Math.max(0.45, 1.0 - Math.max(0, Math.abs(busState.speed) - 18) * 0.011);
+            // 조향 처리 (회전 응답성 및 선회각 대폭 향상)
+            const speedAssist = Math.max(0.58, 1.0 - Math.max(0, Math.abs(busState.speed) - 24) * 0.008);
             const effectiveMaxSteer = busState.maxSteerAngle * speedAssist;
-            const steerSpeed = 2.2;
-            if (keys.left) {
+            const steerSpeed = 3.5;
+
+            if (busState.autoMode === 'full') {
+                const autoSteerCtrl = computeFullAutopilotControls(dt);
+                const targetSteer = Math.max(-effectiveMaxSteer, Math.min(effectiveMaxSteer, autoSteerCtrl.desiredSteer));
+                busState.steerAngle += (targetSteer - busState.steerAngle) * Math.min(1, dt * 8.5);
+            } else if (keys.left) {
                 busState.steerAngle = Math.min(effectiveMaxSteer, busState.steerAngle + steerSpeed * dt);
             } else if (keys.right) {
                 busState.steerAngle = Math.max(-effectiveMaxSteer, busState.steerAngle - steerSpeed * dt);
@@ -2461,18 +2753,19 @@
                 if (Math.abs(busState.steerAngle) < 0.02) {
                     busState.steerAngle = 0;
                 } else {
-                    busState.steerAngle -= Math.sign(busState.steerAngle) * steerSpeed * 1.3 * dt;
+                    busState.steerAngle -= Math.sign(busState.steerAngle) * (steerSpeed * 1.4) * dt;
                 }
             }
 
-            // 다중 서브스텝 정밀 이동 및 충돌 판정
+            // 다중 서브스텝 정밀 이동 및 충돌 판정 (선회 민첩도 1.28배 반영)
             if (Math.abs(busState.speed) > 0.01) {
                 const totalTravel = Math.abs(busState.speed * dt);
                 const subSteps = Math.max(1, Math.min(16, Math.ceil(totalTravel / 1.1)));
                 const subDt = dt / subSteps;
+                const turnAgility = 1.28;
 
                 for (let step = 0; step < subSteps; step++) {
-                    const angularVelocity = (busState.speed / spec.wheelbase) * Math.tan(busState.steerAngle);
+                    const angularVelocity = (busState.speed / spec.wheelbase) * Math.tan(busState.steerAngle) * turnAgility;
                     const nextHeading = busState.heading + angularVelocity * subDt;
 
                     const dx = -Math.sin(nextHeading) * busState.speed * subDt;
@@ -2727,6 +3020,8 @@
                 busState.doorOpen = false;
                 busState.isCharging = false;
                 busState.activeChargerIndex = -1;
+                busState.autoMode = 'off';
+                busState.freeAutoTarget = null;
             }
 
             if (scene) {
@@ -2750,6 +3045,26 @@
             if (odBadge) {
                 if (kmh >= 120) odBadge.classList.remove('hidden');
                 else odBadge.classList.add('hidden');
+            }
+
+            const autoBtnText = document.getElementById('hud-auto-text');
+            const autoBadge = document.getElementById('hud-auto-badge');
+            if (busState.autoMode === 'cruise') {
+                const targetKmh = Math.round(Math.abs(busState.cruiseTargetSpeed) * 3.6);
+                if (autoBtnText) autoBtnText.textContent = `오토 1: 속도고정 ${targetKmh}km/h (F)`;
+                if (autoBadge) {
+                    autoBadge.textContent = `CRUISE ${targetKmh}`;
+                    autoBadge.classList.remove('hidden');
+                }
+            } else if (busState.autoMode === 'full') {
+                if (autoBtnText) autoBtnText.textContent = '오토 2: 완전 오토 (F)';
+                if (autoBadge) {
+                    autoBadge.textContent = 'FULL AUTO';
+                    autoBadge.classList.remove('hidden');
+                }
+            } else {
+                if (autoBtnText) autoBtnText.textContent = '오토: OFF (F)';
+                if (autoBadge) autoBadge.classList.add('hidden');
             }
 
             const gearEl = document.getElementById('hud-gear');
@@ -3115,6 +3430,9 @@
                     case 'KeyC':
                         toggleCharging();
                         break;
+                    case 'KeyF':
+                        cycleAutoMode();
+                        break;
                     case 'KeyH':
                         SoundFX.playHorn();
                         break;
@@ -3161,6 +3479,7 @@
             }
 
             const viewBtn = document.getElementById('btn-view-toggle');
+            const autoBtn = document.getElementById('btn-auto-toggle');
             const modeBtn = document.getElementById('btn-mode-toggle');
             const doorBtn = document.getElementById('btn-door');
             const chargeBtn = document.getElementById('btn-charge');
@@ -3168,6 +3487,7 @@
             const towBtn = document.getElementById('btn-emergency-tow');
 
             if (viewBtn) viewBtn.addEventListener('click', toggleCameraView);
+            if (autoBtn) autoBtn.addEventListener('click', cycleAutoMode);
             if (modeBtn) modeBtn.addEventListener('click', () => setGameMode(gameMode === 'objective' ? 'free' : 'objective'));
             if (doorBtn) doorBtn.addEventListener('click', toggleBusDoor);
             if (chargeBtn) chargeBtn.addEventListener('click', toggleCharging);
