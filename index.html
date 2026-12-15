@@ -3410,10 +3410,119 @@
                 }
             }
 
+            // 완전 오토 모드 교차로 신호등 준수 (적색/황색 신호 시 정지선 앞 정차)
+            const upcomingSig = getUpcomingIntersectionForBus();
+            if (upcomingSig && (upcomingSig.state === 'red' || upcomingSig.state === 'yellow')) {
+                const distToStopLine = upcomingSig.distToCenter - 11.2;
+                if (distToStopLine >= -1.0 && distToStopLine <= 34.0) {
+                    if (distToStopLine <= 2.2) {
+                        desiredSpeed = 0;
+                    } else {
+                        desiredSpeed = Math.min(desiredSpeed, Math.max(2.2, (distToStopLine / 34.0) * 14.0));
+                    }
+                }
+            }
+
             return { desiredSpeed, desiredSteer };
         }
 
+        function checkBusCollision(nextX, nextZ, nextHeading) {
+            const spec = VEHICLE_TYPES[selectedVehicleId];
+            const halfL = spec.length / 2 - 0.3;
+            const halfW = 1.22;
+            const maxCityBound = (CITY_GRID_SIZE / 2) * BLOCK_SPACING + 22;
+
+            // 외곽 경계 및 고속도로 가드레일 충돌 검사
+            if (nextZ > maxCityBound || nextZ < HIGHWAY_END_Z - 58) return true;
+            if (nextZ >= -535 && Math.abs(nextX) > maxCityBound) return true;
+            if (nextZ < -535 && nextZ > -1646 && Math.abs(nextX) > HIGHWAY_WIDTH / 2 - 1.35) return true;
+            if (nextZ <= -1646 && Math.abs(nextX) > 61) return true;
+
+            const sinH = Math.sin(nextHeading);
+            const cosH = Math.cos(nextHeading);
+
+            // 버스 전후좌우 핵심 검사 지점
+            const sampleOffsets = [
+                [0, 0],
+                [-halfW, -halfL], [halfW, -halfL],
+                [-halfW, halfL],  [halfW, halfL],
+                [0, -halfL],      [0, halfL]
+            ];
+
+            for (let s = 0; s < sampleOffsets.length; s++) {
+                const [lx, lz] = sampleOffsets[s];
+                const wx = nextX + lx * cosH + lz * sinH;
+                const wz = nextZ - lx * sinH + lz * cosH;
+
+                for (let i = 0; i < buildingColliders.length; i++) {
+                    const b = buildingColliders[i];
+                    if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function resolveDynamicCollisions(bx, bz) {
+            if (isArrested) return;
+
+            // AI 차량 접촉 사고 검사
+            for (let i = 0; i < aiVehicles.length; i++) {
+                const car = aiVehicles[i];
+                const dx = car.mesh.position.x - bx;
+                const dz = car.mesh.position.z - bz;
+                const dist = Math.hypot(dx, dz);
+                if (dist < 4.6) {
+                    const pushDist = (4.6 - dist) + 0.35;
+                    const nx = dist > 0.01 ? dx / dist : 1;
+                    const nz = dist > 0.01 ? dz / dist : 0;
+                    car.mesh.position.x += nx * pushDist;
+                    car.mesh.position.z += nz * pushDist;
+                    car.stunTimer = 1.8;
+
+                    if (car.penaltyCooldown <= 0) {
+                        car.penaltyCooldown = 2.5;
+                        busState.speed *= 0.45;
+                        SoundFX.playCrash();
+                        showToast("🚨 차량 접촉 사고 발생! 안전점수 -150점", "💥");
+                        applySafetyPenalty(150, "차량 접촉 사고 누적");
+                    }
+                }
+            }
+
+            // 보행자 충돌 사고 검사
+            for (let j = 0; j < pedestrians.length; j++) {
+                const ped = pedestrians[j];
+                const dx = ped.x - bx;
+                const dz = ped.z - bz;
+                const dist = Math.hypot(dx, dz);
+                if (dist < 3.4) {
+                    const pushDist = (3.4 - dist) + 0.6;
+                    const nx = dist > 0.01 ? dx / dist : 1;
+                    const nz = dist > 0.01 ? dz / dist : 0;
+                    ped.x += nx * pushDist;
+                    ped.z += nz * pushDist;
+                    ped.mesh.position.set(ped.x, 0, ped.z);
+                    ped.stunTimer = 2.5;
+
+                    if (ped.penaltyCooldown <= 0) {
+                        ped.penaltyCooldown = 3.0;
+                        busState.speed *= 0.35;
+                        SoundFX.playCrash();
+                        showToast("🚨 보행자 충돌 사고! 안전점수 -300점", "⚠️");
+                        applySafetyPenalty(300, "보행자 충돌 사고");
+                    }
+                }
+            }
+        }
+
         function updateBusPhysics(dt) {
+            if (isArrested) {
+                updateDashboardUI();
+                return;
+            }
+
             const spec = VEHICLE_TYPES[selectedVehicleId];
             const accelForce = spec.accelForce;
             const brakeForce = 28.0;
@@ -3551,12 +3660,12 @@
                         const throttleLoad = (keys.forward || keys.backward) ? 0.30 : 0.0;
                         const drainRate = 0.05 + speedFactor * 0.45 + throttleLoad;
                         busState.battery = Math.max(0, busState.battery - drainRate * dt);
-                    if (car.penaltyCooldown <= 0) {
-                        car.penaltyCooldown = 2.5;
-                        SoundFX.playCrash();
-                        showToast("🚨 차량 접촉 사고 발생! 안전점수 -150점", "💥");
-                        applySafetyPenalty(150, "차량 접촉 사고 누적");
                     }
+                }
+
+                if (busState.battery > 0 && busState.battery <= 20 && !busState.isCharging && performance.now() - lastLowBatteryWarnTime > 15000) {
+                    lastLowBatteryWarnTime = performance.now();
+                    showToast(`🪫 배터리 잔량 ${Math.round(busState.battery)}%! 미니맵의 ⚡ 충전소로 이동하세요.`, "⚡");
                 }
             }
 
@@ -3643,6 +3752,7 @@
             }
 
             updateDashScreen();
+            checkPlayerSignalViolation();
             SoundFX.updateMotor(busState.speed, busState.isCharging);
             updateDashboardUI();
         }
@@ -3713,12 +3823,12 @@
 
             if (busState.isCharging) {
                 busState.battery = Math.min(100, busState.battery + 11.5 * dt);
-                    if (ped.penaltyCooldown <= 0) {
-                        ped.penaltyCooldown = 3.0;
-                        SoundFX.playCrash();
-                        showToast("🚨 보행자 충돌 사고! 안전점수 -300점", "⚠️");
-                        applySafetyPenalty(300, "보행자 충돌 사고");
-                    }
+                if (busState.battery >= 100) {
+                    busState.battery = 100;
+                    busState.isCharging = false;
+                    busState.activeChargerIndex = -1;
+                    SoundFX.playCardBeep();
+                    showToast("🔋 배터리 100% 완충 완료! 충전 케이블이 분리되었습니다.", "⚡");
                 }
             }
         }
@@ -3726,64 +3836,68 @@
         // ==========================================
         // 7. 정류장 승하차 미션 & 모드 전환 로직
         // ==========================================
-            for (let j = 0; j < pedestrians.length; j++) {
-                const ped = pedestrians[j];
-                const dx = ped.x - busState.x;
-                const dz = ped.z - busState.z;
-                const fwd = -dx * sinH - dz * cosH;
-                const lat = dx * cosH - dz * sinH;
-                if (fwd > 0 && fwd < 15 && Math.abs(lat) < 2.8) {
-                    desiredSpeed = 0;
-                }
+        let lastStopPromptTime = 0;
+
+        function updateStopMission(dt) {
+            const boardingBox = document.getElementById('hud-boarding-box');
+            const boardingBar = document.getElementById('hud-boarding-bar');
+            const boardingPct = document.getElementById('hud-boarding-pct');
+
+            if (stopRingMesh) {
+                const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.14;
+                stopRingMesh.scale.set(pulse, pulse, 1);
             }
 
-            // 완전 오토 모드 교차로 신호등 준수 (적색/황색 신호 시 정지선 앞 정차)
-            const upcomingSig = getUpcomingIntersectionForBus();
-            if (upcomingSig && (upcomingSig.state === 'red' || upcomingSig.state === 'yellow')) {
-                const distToStopLine = upcomingSig.distToCenter - 11.2;
-                if (distToStopLine >= -1.0 && distToStopLine <= 34.0) {
-                    if (distToStopLine <= 2.2) {
-                        desiredSpeed = 0;
-                    } else {
-                        desiredSpeed = Math.min(desiredSpeed, Math.max(2.2, (distToStopLine / 34.0) * 14.0));
-                    }
-                }
-            }
-
-            return { desiredSpeed, desiredSteer };
-        }
-
-        function updateBusPhysics(dt) {
-            if (isArrested) {
-                updateDashboardUI();
+            if (gameMode !== 'objective' || !busStops.length) {
+                if (boardingBox) boardingBox.classList.add('hidden');
                 return;
             }
-            const spec = VEHICLE_TYPES[selectedVehicleId];
-                    const alighting = Math.min(busState.passengers, Math.floor(Math.random() * 4) + 1);
-                    const boarding = Math.floor(Math.random() * 6) + 2;
-                    busState.passengers = Math.max(1, busState.passengers - alighting + boarding);
-                    const earnedFare = boarding * spec.farePerPax;
-                    busState.fare += earnedFare;
-                    busState.safetyScore += 100;
 
-                    SoundFX.playCardBeep();
-                    if (boardingBox) boardingBox.classList.add('hidden');
+            const targetStop = busStops[currentStopIndex];
+            const dist = Math.hypot(busState.x - targetStop.x, busState.z - targetStop.z);
 
-                    busState.doorOpen = false;
-                    SoundFX.playDoor();
+            if (dist < 8.5 && Math.abs(busState.speed) < 0.4) {
+                if (!busState.doorOpen && !isBoardingCompleteForCurrentStop) {
+                    if (busState.autoMode !== 'full' && performance.now() - lastStopPromptTime > 3500) {
+                        lastStopPromptTime = performance.now();
+                        showToast(`${targetStop.name} 도착! [E] 키를 눌러 출입문을 여세요.`, "🚏");
+                    }
+                } else if (busState.doorOpen && !isBoardingCompleteForCurrentStop) {
+                    if (boardingBox) boardingBox.classList.remove('hidden');
+                    boardingProgress = Math.min(100, boardingProgress + dt * 42);
+                    const pct = Math.round(boardingProgress);
+                    if (boardingBar) boardingBar.style.width = `${pct}%`;
+                    if (boardingPct) boardingPct.textContent = `${pct}%`;
 
-                    showToast(
-                        `${targetStop.name} 승하차 완료! (+₩${earnedFare.toLocaleString()} · 안전 +100점) 문이 닫혔습니다.`,
-                        "🎫"
-                    );
+                    if (boardingProgress >= 100) {
+                        isBoardingCompleteForCurrentStop = true;
+                        const spec = VEHICLE_TYPES[selectedVehicleId];
+                        const alighting = Math.min(busState.passengers, Math.floor(Math.random() * 4) + 1);
+                        const boarding = Math.floor(Math.random() * 6) + 2;
+                        busState.passengers = Math.max(1, busState.passengers - alighting + boarding);
+                        const earnedFare = boarding * spec.farePerPax;
+                        busState.fare += earnedFare;
+                        busState.safetyScore += 100;
 
-                    currentStopIndex = (currentStopIndex + 1) % busStops.length;
-            updateDashScreen();
-            checkPlayerSignalViolation();
-            SoundFX.updateMotor(busState.speed, busState.isCharging);
-            updateDashboardUI();
-        }
+                        SoundFX.playCardBeep();
+                        if (boardingBox) boardingBox.classList.add('hidden');
+
+                        busState.doorOpen = false;
+                        SoundFX.playDoor();
+
+                        showToast(
+                            `${targetStop.name} 승하차 완료! (+₩${earnedFare.toLocaleString()} · 안전 +100점) 문이 닫혔습니다.`,
+                            "🎫"
+                        );
+
+                        currentStopIndex = (currentStopIndex + 1) % busStops.length;
+                        boardingProgress = 0;
+                        isBoardingCompleteForCurrentStop = false;
+                        updateBusStopMarkerPosition();
+                    }
+                }
             } else {
+                isBoardingCompleteForCurrentStop = false;
                 if (!busState.doorOpen) {
                     boardingProgress = Math.max(0, boardingProgress - dt * 30);
                 }
