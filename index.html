@@ -35,9 +35,12 @@
             display: block;
             z-index: 1;
             touch-action: none;
+            cursor: grab;
             background: linear-gradient(180deg, #38bdf8 0%, #93c5fd 55%, #334155 55%, #1e293b 100%);
         }
-        /* 외부 CDN 차단/지연 시에도 레이아웃이 절대 깨지지 않는 자립형 스타일 */
+        #game-canvas:active {
+            cursor: grabbing;
+        }
         .hidden { display: none !important; }
         .fixed { position: fixed; }
         .relative { position: relative; }
@@ -298,20 +301,34 @@
             </div>
         </div>
 
-        <!-- 우측 상단: 전기 배터리 게이지 + 모드 전환 + 차종/노선 설정 + 시점 변경 버튼 -->
+        <!-- 우측 상단: 시간/날씨 + 전기 배터리 + 모드/시점 제어 버튼 -->
         <div class="flex flex-col items-end gap-2 pointer-events-auto">
-            <!-- 전기 배터리 게이지 패널 -->
-            <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
-                <div class="flex flex-col items-end">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[11px] font-bold text-emerald-300">EV BATTERY</span>
-                        <span id="hud-battery-pct" class="digital-font text-sm font-extrabold text-emerald-400">85%</span>
-                        <span id="hud-regen-badge" class="hidden text-[10px] font-black text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">⚡회생</span>
+            <div class="flex flex-wrap justify-end items-center gap-2">
+                <!-- 시간대 & 날씨 제어 패널 -->
+                <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2">
+                    <button id="btn-time-toggle" class="control-btn rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-bold text-amber-300 cursor-pointer" title="시간대 변경 (T)">
+                        <span id="hud-time-icon">☀️</span>
+                        <span id="hud-time-text">낮 13:00 (T)</span>
+                    </button>
+                    <button id="btn-weather-toggle" class="control-btn rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-bold text-sky-300 cursor-pointer" title="날씨 변경 (R)">
+                        <span id="hud-weather-icon">🌤️</span>
+                        <span id="hud-weather-text">맑음 (R)</span>
+                    </button>
+                </div>
+
+                <!-- 전기 배터리 게이지 패널 -->
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+                    <div class="flex flex-col items-end">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-emerald-300">EV BATTERY</span>
+                            <span id="hud-battery-pct" class="digital-font text-sm font-extrabold text-emerald-400">85%</span>
+                            <span id="hud-regen-badge" class="hidden text-[10px] font-black text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">⚡회생</span>
+                        </div>
+                        <div class="w-28 sm:w-32 bg-slate-800 rounded-full h-2 mt-1 overflow-hidden">
+                            <div id="hud-battery-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-150" style="width: 85%"></div>
+                        </div>
+                        <span id="hud-battery-status" class="text-[10px] text-slate-300 mt-0.5 font-medium">정상 주행 가능</span>
                     </div>
-                    <div class="w-28 sm:w-32 bg-slate-800 rounded-full h-2 mt-1 overflow-hidden">
-                        <div id="hud-battery-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-150" style="width: 85%"></div>
-                    </div>
-                    <span id="hud-battery-status" class="text-[10px] text-slate-300 mt-0.5 font-medium">정상 주행 가능</span>
                 </div>
             </div>
 
@@ -349,11 +366,12 @@
 
             <div class="hidden md:flex glass-panel rounded-xl px-3 py-1.5 text-[11px] text-slate-300 gap-3">
                 <span><kbd>W A S D</kbd> 운전</span>
-                <span><kbd>SPACE</kbd> 브레이크</span>
+                <span><kbd>SPACE</kbd> 제동</span>
                 <span><kbd>E</kbd> 출입문</span>
-                <span><kbd>C</kbd> 전기충전</span>
-                <span><kbd>F</kbd> 오토(1:속도/2:완전)</span>
-                <span><kbd>V</kbd> 시점전환</span>
+                <span><kbd>C</kbd> 충전</span>
+                <span><kbd>F</kbd> 오토</span>
+                <span><kbd>T</kbd> 시간 · <kbd>R</kbd> 날씨</span>
+                <span><kbd>V</kbd> 시점 · 마우스 드래그 시점회전</span>
             </div>
         </div>
     </div>
@@ -442,11 +460,11 @@
     <div id="start-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="glass-panel w-full max-w-2xl rounded-3xl p-5 sm:p-7 text-center pulse-glow">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-sky-300 text-xs font-bold mb-2">
-                <span>⚡ 한국 실차 3종 선택</span>
+                <span>⚡ 전기버스 3종 선택</span>
                 <span>•</span>
-                <span>🛣️ 메가도심 & 1.65km 고속도로</span>
+                <span>🌦️ 시간·날씨 전환</span>
                 <span>•</span>
-                <span>🚀 최고속도 제한 없음</span>
+                <span>🎥 마우스 자유 시점</span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">3D 전기버스 운전 시뮬레이터</h1>
             <p class="text-slate-300 text-xs sm:text-sm mt-1">원하는 버스 차종과 운행 노선, 모드를 선택한 뒤 운행을 시작하세요.</p>
@@ -491,7 +509,7 @@
             <div class="mt-4 text-left">
                 <div class="text-xs font-extrabold text-emerald-300 mb-1.5 flex items-center gap-1.5">
                     <span>2. 운행 노선 선택</span>
-                    <span class="text-[11px] font-normal text-slate-400">(전면·측면 LED 행선판 자동 연동)</span>
+                    <span class="text-[11px] font-normal text-slate-400">(도심 & 고속도로 전용 정차 베이 연동)</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button type="button" data-route="city_loop" class="route-card selected-card cursor-pointer rounded-2xl p-3 text-left">
@@ -580,15 +598,93 @@
                 wheelbase: 6.6,
                 length: 11.8,
                 height: 3.35,
-        // 전기버스 물리 & 배터리 상태 (최고속도 제한 없음 + 출발 초반 점진적 가속 + 오토파일럿)
+                hasTagAxle: false,
+                dualDoor: false,
+                accelForce: 18.2,
+                farePerPax: 2800
+            },
+            express_gold: {
+                id: 'express_gold',
+                name: '프라임 라이너 우등',
+                shortName: '우등고속 EV',
+                bodyColor: '#1e293b',
+                accentColor: '#d97706',
+                stripeColor: '#fbbf24',
+                roofColor: '#334155',
+                wheelbase: 7.2,
+                length: 12.5,
+                height: 3.55,
+                hasTagAxle: true,
+                dualDoor: false,
+                accelForce: 20.5,
+                farePerPax: 4500
+            }
+        };
+
+        // 3종 버스 노선 데이터
+        // 모든 정류장 정차 지점(x, z)은 도로 가장자리 차선(인도 연석 바로 옆)에 배치되고,
+        // 정류장 승강장 쉘터(shelter)는 도로 바깥 인도 위(sidewalk)에만 설치되도록 설계
+        const ROUTES = {
+            city_loop: {
+                id: 'city_loop',
+                number: '472',
+                badgePrefix: '간선',
+                badgeClass: 'bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
+                subtitle: '서울 메가도심 대순환',
+                stops: [
+                    { name: "서울역 환승센터", x: 6.2, z: -90, side: 'east' },
+                    { name: "숭례문 · 남대문시장", x: 216.2, z: -210, side: 'east' },
+                    { name: "동대문 DDP · 종로5가", x: 426.2, z: -315, side: 'east' },
+                    { name: "을지로3가 · 청계광장", x: 210, z: -426.2, side: 'north' },
+                    { name: "광화문 · 경복궁역", x: -111.2, z: -420, side: 'west' },
+                    { name: "서대문 · 독립문역", x: -426.2, z: -105, side: 'west' },
+                    { name: "여의도 · 마포대교 북단", x: -315, z: 308.8, side: 'south' },
+                    { name: "잠실역 · 롯데월드타워", x: 315, z: 308.8, side: 'south' },
+                    { name: "강남역 중앙차로", x: 98.8, z: 180, side: 'west' }
+                ]
+            },
+            metro_express: {
+                id: 'metro_express',
+                number: 'M472',
+                badgePrefix: '광역',
+                badgeClass: 'bg-rose-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
+                subtitle: '메가도심 ↔ 외곽 고속급행',
+                stops: [
+                    { name: "강남역 광역환승센터", x: 308.8, z: 210, side: 'west' },
+                    { name: "서울역 · 시청 광역정류장", x: 6.2, z: -210, side: 'east' },
+                    { name: "외곽 고속도로 제1휴게소", x: 9.0, z: -960, side: 'hw_east' },
+                    { name: "고속도로 종점 회차광장", x: -18, z: -1684, side: 'plaza_north' },
+                    { name: "광화문 · 광역환승센터", x: -321.2, z: -105, side: 'west' }
+                ]
+            },
+            highway_shuttle: {
+                id: 'highway_shuttle',
+                number: '7000',
+                badgePrefix: '직통',
+                badgeClass: 'bg-amber-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
+                subtitle: '외곽 고속도로 초고속 셔틀',
+                stops: [
+                    { name: "북부 고속터미널 게이트", x: 6.2, z: -420, side: 'east' },
+                    { name: "고속도로 제1쉼터", x: 9.0, z: -960, side: 'hw_east' },
+                    { name: "고속도로 종점 휴게소", x: -18, z: -1684, side: 'plaza_north' },
+                    { name: "남부 도심 종합터미널", x: -216.2, z: 420, side: 'west' }
+                ]
+            }
+        };
+
+        let selectedVehicleId = 'city_ev';
+        let selectedRouteId = 'city_loop';
+        let busStops = ROUTES[selectedRouteId].stops;
+
+        // 전기버스 물리 & 배터리 상태
         const busState = {
             x: 0,
             z: 210,
-            heading: 0,          // 라디안 (0 = -Z 북쪽 방향)
-            speed: 0,            // m/s (상한/하한 제한 없음)
-            throttleRamp: 0,     // 출발 초반 부드러운 가속 램프 (0 ~ 1)
+            heading: 0,
+            speed: 0,
+            throttleRamp: 0,
             steerAngle: 0,
-            maxSteerAngle: 0.76, // 회전 성능 향상을 위한 확장 조향각 (~43.5도)
+            maxSteerAngle: 0.76,
             doorOpen: false,
             doorAnimProgress: 0,
             passengers: 4,
@@ -598,85 +694,9 @@
             isCharging: false,
             activeChargerIndex: -1,
             isRegenerating: false,
-            autoMode: 'off',     // 'off' (원래대로), 'cruise' (1번: 속도 고정), 'full' (2번: 완전 오토)
+            autoMode: 'off',
             cruiseTargetSpeed: 0,
             freeAutoTarget: null
-        };
-
-        // 3종 버스 노선 데이터 (1,050m x 1,050m 메가 도심 + 1.65km 고속도로 광역 배치)
-        const ROUTES = {
-            city_loop: {
-                id: 'city_loop',
-                number: '472',
-                badgePrefix: '간선',
-                badgeClass: 'bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
-                subtitle: '서울 메가도심 대순환',
-                ledDest: '서울역 · 광화문 · 잠실 · 강남',
-                stops: [
-                    { name: "서울역 환승센터", x: 7.2, z: -90 },
-                    { name: "숭례문 · 남대문시장", x: 217.2, z: -210 },
-                    { name: "동대문 DDP · 종로5가", x: 427.2, z: -315 },
-                    { name: "을지로3가 · 청계광장", x: 210, z: -427.2 },
-                    { name: "광화문 · 경복궁역", x: -112.2, z: -420 },
-                    { name: "서대문 · 독립문역", x: -427.2, z: -105 },
-                    { name: "여의도 · 마포대교 북단", x: -315, z: 307.8 },
-                    { name: "잠실역 · 롯데월드타워", x: 315, z: 307.8 },
-                    { name: "강남역 중앙차로", x: 97.8, z: 180 }
-                ]
-            },
-            metro_express: {
-                id: 'metro_express',
-                number: 'M472',
-                badgePrefix: '광역',
-                badgeClass: 'bg-rose-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
-                subtitle: '메가도심 ↔ 외곽 고속급행',
-                ledDest: '강남 ↔ 외곽고속휴게소',
-                stops: [
-                    { name: "강남역 광역환승센터", x: 307.8, z: 210 },
-                    { name: "서울역 · 시청 광역정류장", x: 7.2, z: -210 },
-                    { name: "외곽 고속도로 제1휴게소", x: 8.2, z: -960 },
-                    { name: "고속도로 종점 회차광장", x: -18, z: -1682 },
-                    { name: "광화문 · 광역환승센터", x: -322.2, z: -105 }
-                ]
-            },
-            highway_shuttle: {
-                id: 'highway_shuttle',
-                number: '7000',
-                badgePrefix: '직통',
-                badgeClass: 'bg-amber-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
-                subtitle: '외곽 고속도로 초고속 셔틀',
-                ledDest: '북부터미널 ↔ 종점휴게소',
-                stops: [
-                    { name: "북부 고속터미널 게이트", x: 7.2, z: -420 },
-                    { name: "고속도로 제1쉼터", x: 8.2, z: -960 },
-                    { name: "고속도로 종점 휴게소", x: -18, z: -1682 },
-                    { name: "남부 도심 종합터미널", x: -217.2, z: 420 }
-                ]
-            }
-        };
-
-        let selectedVehicleId = 'city_ev';
-        let selectedRouteId = 'city_loop';
-        let busStops = ROUTES[selectedRouteId].stops;
-
-        // 전기버스 물리 & 배터리 상태 (최고속도 제한 없음 + 출발 초반 점진적 가속)
-        const busState = {
-            x: 0,
-            z: 210,
-            heading: 0,          // 라디안 (0 = -Z 북쪽 방향)
-            speed: 0,            // m/s (상한/하한 제한 없음)
-            throttleRamp: 0,     // 출발 초반 부드러운 가속 램프 (0 ~ 1)
-            steerAngle: 0,
-            maxSteerAngle: 0.56,
-            doorOpen: false,
-            doorAnimProgress: 0,
-            passengers: 4,
-            fare: 6000,
-            safetyScore: 1000,
-            battery: 85.0,
-            isCharging: false,
-            activeChargerIndex: -1,
-            isRegenerating: false
         };
 
         const keys = {
@@ -687,10 +707,10 @@
             brake: false
         };
 
-        // 초대형 메가 도심 및 외곽 고속도로 상수 (1,050m x 1,050m 도심 + 1.65km 고속도로)
+        // 맵 상수
         const BLOCK_SPACING = 105;
         const ROAD_WIDTH = 16;
-        const CITY_GRID_SIZE = 10; // -525 ~ +525 범위 (총 1,050m x 1,050m)
+        const CITY_GRID_SIZE = 10;
         const HIGHWAY_WIDTH = 22;
         const HIGHWAY_END_Z = -1650;
 
@@ -702,13 +722,13 @@
         let lastChargeBlockWarnTime = 0;
         let lastLowBatteryWarnTime = 0;
 
-        // 전기버스 급속 충전소 위치 (메가 도심 4곳 + 외곽 고속도로 휴게소 1곳)
+        // 전기버스 급속 충전소 위치 (도로 바깥 전용 베이)
         const chargingStations = [
             { name: "동부 차고지 급속충전소", x: 196.2, z: 105, yaw: 0 },
             { name: "서부 도심 EV 충전소", x: -196.2, z: -105, yaw: Math.PI },
             { name: "북부 관문 급속충전소", x: 96.2, z: -420, yaw: 0 },
             { name: "남부 순환 EV 충전소", x: -96.2, z: 420, yaw: Math.PI },
-            { name: "고속도로 휴게소 초급속충전소", x: -28, z: -1686, yaw: Math.PI / 2 }
+            { name: "고속도로 휴게소 초급속충전소", x: -34, z: -1686, yaw: Math.PI / 2 }
         ];
         const chargerBeacons = [];
 
@@ -724,21 +744,50 @@
         const buildingColliders = [];
 
         let scene, camera, renderer, busGroup;
+        let hemiLight, dirLight;
         let frontLeftWheelPivot, frontRightWheelPivot;
         let wheelMeshes = [];
         let frontDoorMesh, rearDoorMesh;
+        let leftWiperMesh, rightWiperMesh;
         let steeringWheelMesh;
         let dashScreenCtx, dashScreenTex;
         let headLightBeamLeft, headLightBeamRight;
+        const streetLampBulbs = [];
+        const buildingMaterials = [];
+
+        // 시간대 & 날씨 상태
+        const TIME_PRESETS = [
+            { id: 'day', label: '낮', icon: '☀️', hour: 13.0, sky: 0x8ec5fc, fog: 0x93c5fd, fogDensity: 0.0013, hemiSky: 0xe0f2fe, hemiGround: 0x334155, hemiInt: 0.92, dirColor: 0xfffbeb, dirInt: 1.12, nightFactor: 0.0 },
+            { id: 'sunset', label: '노을', icon: '🌇', hour: 18.2, sky: 0xf97316, fog: 0xfb923c, fogDensity: 0.0016, hemiSky: 0xfed7aa, hemiGround: 0x1e293b, hemiInt: 0.72, dirColor: 0xffedd5, dirInt: 0.85, nightFactor: 0.45 },
+            { id: 'night', label: '밤', icon: '🌙', hour: 22.5, sky: 0x060b19, fog: 0x0b132b, fogDensity: 0.0019, hemiSky: 0x1e293b, hemiGround: 0x090d16, hemiInt: 0.34, dirColor: 0x93c5fd, dirInt: 0.25, nightFactor: 1.0 }
+        ];
+        let timePresetIndex = 0;
+        let simTimeHours = 13.0; // 24시간 기준 연속 시간
+
+        const WEATHER_PRESETS = [
+            { id: 'clear', label: '맑음', icon: '🌤️' },
+            { id: 'rain', label: '비', icon: '🌧️' },
+            { id: 'snow', label: '눈', icon: '❄️' }
+        ];
+        let weatherPresetIndex = 0;
+        let weatherParticles = null;
+        let weatherParticlePositions = null;
+        let weatherParticleVelocities = null;
+        const WEATHER_PARTICLE_COUNT = 1600;
+        let wiperPhase = 0;
 
         let isFirstPerson = false;
         let isGameStarted = false;
         let useFallback2DRenderer = false;
         let fallback2DCtx = null;
 
-        let cockpitLookYaw = 0;
+        // 1인칭 & 3인칭 공용 마우스 자유 시점 상태
+        let camYawOffset = 0;       // 좌우 회전각 (라디안)
+        let camPitchOffset = 0;     // 상하 회전각 (라디안)
+        let camZoomDistance = 0;    // 3인칭 줌 거리 보정
         let isDraggingLook = false;
         let lastPointerX = 0;
+        let lastPointerY = 0;
 
         // ==========================================
         // 2. 토스트 알림 & Web Audio 사운드 엔진
@@ -862,7 +911,7 @@
         };
 
         // ==========================================
-        // 3. 프로시저럴 텍스처 생성기
+        // 3. 프로시저럴 텍스처 생성기 (버스 안팎 글씨 제거)
         // ==========================================
         function createRoadTexture(isVertical) {
             const canvas = document.createElement('canvas');
@@ -1000,47 +1049,40 @@
             return tex;
         }
 
-        function createBusLiveryTexture(spec, route) {
+        // 버스 외부 차체 텍스처: 글씨 전혀 없이 깔끔한 유선형 투톤 & 스트라이프 패턴만 적용
+        function createBusLiveryTexture(spec) {
             const canvas = document.createElement('canvas');
             canvas.width = 1024;
             canvas.height = 256;
             const ctx = canvas.getContext('2d');
 
+            // 상부 메인 바디
             ctx.fillStyle = spec.bodyColor;
             ctx.fillRect(0, 0, 1024, 256);
 
+            // 하부 유선형 포인트 컬러 스커트
             ctx.fillStyle = spec.accentColor;
             ctx.beginPath();
-            ctx.moveTo(0, 145);
-            ctx.bezierCurveTo(260, 125, 520, 175, 1024, 130);
+            ctx.moveTo(0, 148);
+            ctx.bezierCurveTo(280, 128, 560, 174, 1024, 134);
             ctx.lineTo(1024, 256);
             ctx.lineTo(0, 256);
             ctx.closePath();
             ctx.fill();
 
+            // 중앙 메탈릭/컬러 악센트 라인
             ctx.fillStyle = spec.stripeColor;
-            ctx.fillRect(0, 122, 1024, 12);
+            ctx.fillRect(0, 122, 1024, 10);
 
-            ctx.fillStyle = '#020617';
-            ctx.fillRect(360, 14, 300, 34);
-            ctx.fillStyle = '#fb923c';
-            ctx.font = 'bold 21px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(`${route.number} | ${route.ledDest}`, 510, 38);
-
-            ctx.fillStyle = spec.id === 'express_gold' ? '#fde68a' : '#0f172a';
-            ctx.font = 'bold 28px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(spec.name, 46, 106);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 22px sans-serif';
-            ctx.fillText(`${route.badgePrefix} ${route.number} · ZERO EMISSION`, 46, 204);
+            // 상단 깔끔한 블랙 트림 바 (글씨 없음)
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, 1024, 22);
 
             return new THREE.CanvasTexture(canvas);
         }
 
-        function createFrontSignTexture(route) {
+        // 버스 전면 상단 바이저 패널: 글씨 없이 깔끔한 다크 글래스 + LED 라이트 바
+        function createFrontVisorTexture(route) {
             const canvas = document.createElement('canvas');
             canvas.width = 512;
             canvas.height = 96;
@@ -1049,72 +1091,66 @@
             ctx.fillStyle = '#020617';
             ctx.fillRect(0, 0, 512, 96);
 
-            ctx.fillStyle = route.id === 'metro_express' ? '#fb7185' : (route.id === 'highway_shuttle' ? '#fbbf24' : '#38bdf8');
-            ctx.font = '900 48px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(route.number, 22, 64);
+            const ledColor = route.id === 'metro_express' ? '#fb7185' : (route.id === 'highway_shuttle' ? '#fbbf24' : '#38bdf8');
+            ctx.fillStyle = ledColor;
+            ctx.fillRect(28, 42, 456, 12);
 
-            ctx.fillStyle = '#fb923c';
-            ctx.font = 'bold 24px sans-serif';
-            ctx.fillText(route.ledDest, 155, 60);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(28, 46, 96, 4);
+            ctx.fillRect(388, 46, 96, 4);
 
             return new THREE.CanvasTexture(canvas);
         }
 
+        // 버스 실내 계기판: 글씨 없이 순수 그래픽 바(속도/배터리/상태 인디케이터)로 깔끔하게 표시
         function updateDashScreen() {
             if (!dashScreenCtx) return;
             const ctx = dashScreenCtx;
-            const spec = VEHICLE_TYPES[selectedVehicleId];
-            const route = ROUTES[selectedRouteId];
 
             ctx.fillStyle = '#020617';
             ctx.fillRect(0, 0, 256, 128);
 
-            ctx.strokeStyle = '#38bdf8';
+            ctx.strokeStyle = '#334155';
             ctx.lineWidth = 3;
             ctx.strokeRect(4, 4, 248, 120);
 
-            const kmh = Math.round(Math.abs(busState.speed) * 3.6);
-            ctx.fillStyle = kmh >= 120 ? '#fb7185' : '#38bdf8';
-            ctx.font = 'bold 42px monospace';
-            ctx.textAlign = 'left';
-            ctx.fillText(`${kmh}`, 18, 56);
-
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText('km/h', 112, 54);
-
-            const bat = Math.round(busState.battery);
-            ctx.fillStyle = bat <= 20 ? '#fb7185' : '#34d399';
-            ctx.font = 'bold 24px monospace';
-            ctx.textAlign = 'right';
-            ctx.fillText(`⚡${bat}%`, 238, 44);
-
+            // 좌측 속도 그래픽 게이지 바 (글씨 없음)
+            const kmh = Math.abs(busState.speed) * 3.6;
+            const speedRatio = Math.min(1, kmh / 160);
             ctx.fillStyle = '#1e293b';
-            ctx.fillRect(160, 52, 78, 10);
-            ctx.fillStyle = bat <= 20 ? '#ef4444' : '#10b981';
-            ctx.fillRect(160, 52, 78 * (bat / 100), 10);
+            ctx.fillRect(18, 22, 104, 26);
+            ctx.fillStyle = kmh >= 120 ? '#fb7185' : '#38bdf8';
+            ctx.fillRect(18, 22, 104 * speedRatio, 26);
 
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = 'bold 13px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(`${route.number}번 · ${spec.shortName}`, 18, 92);
+            // 속도 눈금 세그먼트
+            ctx.fillStyle = '#020617';
+            for (let sx = 34; sx < 120; sx += 16) {
+                ctx.fillRect(sx, 22, 2, 26);
+            }
 
-            ctx.fillStyle = busState.isCharging ? '#34d399' : (busState.doorOpen ? '#fbbf24' : '#7dd3fc');
-            ctx.font = 'bold 12px sans-serif';
-            const autoLabel = busState.autoMode === 'cruise'
-                ? ' [1:속도고정]'
-                : (busState.autoMode === 'full' ? ' [2:완전오토]' : '');
-            const statusLine = busState.isCharging
-                ? '급속 충전 중...'
-                : (busState.doorOpen ? '출입문 개방 (출발금지)' : `모터 정상${autoLabel}`);
-            ctx.fillText(statusLine, 18, 114);
+            // 우측 배터리 그래픽 게이지 바 (글씨 없음)
+            const batRatio = Math.max(0, Math.min(1, busState.battery / 100));
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(142, 22, 96, 26);
+            ctx.fillStyle = busState.battery <= 20 ? '#ef4444' : '#10b981';
+            ctx.fillRect(142, 22, 96 * batRatio, 26);
+
+            // 하단 상태 인디케이터 램프 3개 (충전 / 개문 / 오토)
+            // 1. 충전 램프
+            ctx.fillStyle = busState.isCharging ? '#10b981' : '#1e293b';
+            ctx.fillRect(18, 72, 66, 28);
+            // 2. 개문 경고 램프
+            ctx.fillStyle = busState.doorOpen ? '#f59e0b' : '#1e293b';
+            ctx.fillRect(95, 72, 66, 28);
+            // 3. 오토 주행 램프
+            ctx.fillStyle = busState.autoMode !== 'off' ? '#38bdf8' : '#1e293b';
+            ctx.fillRect(172, 72, 66, 28);
 
             if (dashScreenTex) dashScreenTex.needsUpdate = true;
         }
 
         // ==========================================
-        // 4. 3D 도심, 고속도로, 충전소, 버스 모델 구축
+        // 4. 3D 도심, 고속도로, 충전소, 날씨, 버스 모델 구축
         // ==========================================
         function getSafeViewportSize() {
             const w = window.innerWidth || document.documentElement.clientWidth || 1280;
@@ -1128,7 +1164,7 @@
 
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x8ec5fc);
-            scene.fog = new THREE.FogExp2(0x93c5fd, 0.0014);
+            scene.fog = new THREE.FogExp2(0x93c5fd, 0.0013);
 
             camera = new THREE.PerspectiveCamera(62, vp.w / vp.h, 0.25, 1650);
 
@@ -1162,11 +1198,11 @@
                 onWindowResize();
             }, false);
 
-            const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.92);
+            hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.92);
             hemiLight.position.set(0, 160, 0);
             scene.add(hemiLight);
 
-            const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+            dirLight = new THREE.DirectionalLight(0xfffbeb, 1.12);
             dirLight.position.set(220, 320, 180);
             scene.add(dirLight);
 
@@ -1176,8 +1212,10 @@
             buildBusModel();
             buildBusStopMarker();
             buildGuidelineSystem();
+            buildWeatherSystem();
             spawnAITraffic();
             spawnPedestrians();
+            applyEnvironmentLighting();
         }
 
         function buildCityEnvironment() {
@@ -1281,7 +1319,16 @@
                         const h = 24 + coreBonus + ((Math.abs(bx * 13 + bz * 17 + idx * 5) % 8) * 9.0);
 
                         const tex = buildingTextures[(Math.abs(bx + bz + idx)) % buildingTextures.length];
-                        const bMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.15 });
+                        const bMat = new THREE.MeshStandardMaterial({
+                            map: tex,
+                            emissive: new THREE.Color(0xfef08a),
+                            emissiveMap: tex,
+                            emissiveIntensity: 0.05,
+                            roughness: 0.45,
+                            metalness: 0.15
+                        });
+                        buildingMaterials.push(bMat);
+
                         const bGeo = new THREE.BoxGeometry(w, h, d);
                         const bMesh = new THREE.Mesh(bGeo, bMat);
 
@@ -1312,6 +1359,8 @@
                 }
             }
 
+            // 정류장 승강장 쉘터 배치: 도로 위(ROAD_WIDTH/2 = 8m 이내, HIGHWAY_WIDTH/2 = 11m 이내)를 절대 침범하지 않고
+            // 반드시 인도 연석 바깥(±9.8m / 고속도로 ±13.2m / 회차광장 건물 앞)에 도로 방향을 바라보게 정확히 배치!
             const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
             const signBoardMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
             const shelterGlassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45 });
@@ -1324,23 +1373,54 @@
                     placedStopKeys.add(key);
 
                     const shelterGroup = new THREE.Group();
+                    // 로컬 좌표계 기준: -X 방향이 도로 쪽 정면, +X 방향이 인도 뒤쪽 등받이
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.6, 8), poleMat);
-                    pole.position.set(0, 1.8, -1.6);
-                    const board = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.1, 0.14), signBoardMat);
-                    board.position.set(0, 3.1, -1.6);
+                    pole.position.set(-0.4, 1.8, -2.1);
+                    const board = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.85), signBoardMat);
+                    board.position.set(-0.4, 3.1, -2.1);
 
-                    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 3.4), poleMat);
-                    canopy.position.set(0.4, 2.85, 0.2);
-                    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 3.0), shelterGlassMat);
-                    backGlass.position.set(1.05, 1.4, 0.2);
+                    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 3.6), poleMat);
+                    canopy.position.set(0.25, 2.85, 0.1);
+                    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 3.2), shelterGlassMat);
+                    backGlass.position.set(0.95, 1.4, 0.1);
 
                     shelterGroup.add(pole, board, canopy, backGlass);
 
-                    const nearestRoadX = Math.round(stop.x / BLOCK_SPACING) * BLOCK_SPACING;
-                    const nearestRoadZ = Math.round(stop.z / BLOCK_SPACING) * BLOCK_SPACING;
-                    const offsetX = Math.abs(stop.x - nearestRoadX) < 15 ? (stop.x >= nearestRoadX ? 2.4 : -2.4) : 0;
-                    const offsetZ = Math.abs(stop.z - nearestRoadZ) < 15 ? (stop.z >= nearestRoadZ ? 2.4 : -2.4) : 0;
-                    shelterGroup.position.set(stop.x + offsetX, 0, stop.z + offsetZ);
+                    // side 속성에 따라 도로 바깥 보도 위 정확한 좌표와 회전각 결정
+                    let sx = stop.x;
+                    let sz = stop.z;
+                    let syaw = 0;
+
+                    if (stop.side === 'east') {
+                        // 도로 중심선 + 9.8m (도로 경계 8.0m 바깥 인도 위)
+                        const roadCenterX = Math.round(stop.x / BLOCK_SPACING) * BLOCK_SPACING;
+                        sx = roadCenterX + 9.8;
+                        syaw = 0; // -X(도로)를 바라봄
+                    } else if (stop.side === 'west') {
+                        const roadCenterX = Math.round(stop.x / BLOCK_SPACING) * BLOCK_SPACING;
+                        sx = roadCenterX - 9.8;
+                        syaw = Math.PI; // +X(도로)를 바라봄
+                    } else if (stop.side === 'north') {
+                        const roadCenterZ = Math.round(stop.z / BLOCK_SPACING) * BLOCK_SPACING;
+                        sz = roadCenterZ - 9.8;
+                        syaw = Math.PI / 2; // +Z(도로)를 바라봄
+                    } else if (stop.side === 'south') {
+                        const roadCenterZ = Math.round(stop.z / BLOCK_SPACING) * BLOCK_SPACING;
+                        sz = roadCenterZ + 9.8;
+                        syaw = -Math.PI / 2; // -Z(도로)를 바라봄
+                    } else if (stop.side === 'hw_east') {
+                        // 고속도로 폭 22m (경계 11.0m) 바깥 전용 쉼터 부지 (+13.2m)
+                        sx = 13.2;
+                        syaw = 0;
+                    } else if (stop.side === 'plaza_north') {
+                        // 종점 회차광장 북쪽 휴게소 건물 앞 보도
+                        sx = -18;
+                        sz = -1693.5;
+                        syaw = Math.PI / 2;
+                    }
+
+                    shelterGroup.position.set(sx, 0, sz);
+                    shelterGroup.rotation.y = syaw;
                     scene.add(shelterGroup);
                 });
             });
@@ -1366,6 +1446,13 @@
             hwRoad.rotation.x = -Math.PI / 2;
             hwRoad.position.set(0, 0.03, highwayCenterZ);
             scene.add(hwRoad);
+
+            // 고속도로 제1휴게소 정차 베이 보도 패드 (x = 13.2, z = -960 주변)
+            const hwBayMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+            const hwBayPad = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 28), hwBayMat);
+            hwBayPad.rotation.x = -Math.PI / 2;
+            hwBayPad.position.set(14.5, 0.032, -960);
+            scene.add(hwBayPad);
 
             const plazaMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
             const plaza = new THREE.Mesh(new THREE.PlaneGeometry(126, 70), plazaMat);
@@ -1396,7 +1483,6 @@
 
             const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.35 });
             const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7 });
-            const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
             const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, highwayLen), railMat);
             leftRail.position.set(-HIGHWAY_WIDTH / 2 - 0.6, 0.55, highwayCenterZ);
@@ -1410,8 +1496,12 @@
                     pole.position.set(side * (HIGHWAY_WIDTH / 2 + 1.4), 4.25, z);
                     const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.14), lampPostMat);
                     arm.position.set(side * (HIGHWAY_WIDTH / 2 + 0.2), 8.4, z);
-                    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.25), lampBulbMat);
+
+                    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+                    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.25), bulbMat);
                     bulb.position.set(side * (HIGHWAY_WIDTH / 2 - 0.8), 8.32, z);
+                    streetLampBulbs.push(bulbMat);
+
                     scene.add(pole, arm, bulb);
                 });
             }
@@ -1496,8 +1586,9 @@
             const W = 2.54;
             const halfL = L / 2;
 
-            const liveryTex = createBusLiveryTexture(spec, route);
-            const frontSignTex = createFrontSignTexture(route);
+            // 글씨 없는 순수 도색 & 바이저 텍스처 사용
+            const liveryTex = createBusLiveryTexture(spec);
+            const frontVisorTex = createFrontVisorTexture(route);
 
             const bodyMat = new THREE.MeshStandardMaterial({ map: liveryTex, roughness: 0.32, metalness: 0.12 });
             const solidBodyMat = new THREE.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.32, metalness: 0.12 });
@@ -1547,17 +1638,19 @@
             busGroup.add(windshield);
 
             const wiperMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
-            [-0.55, 0.55].forEach(wx => {
-                const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.04), wiperMat);
-                wiper.position.set(wx, 1.66, -halfL - 0.13);
-                wiper.rotation.z = 0.22;
-                busGroup.add(wiper);
-            });
+            leftWiperMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.04), wiperMat);
+            leftWiperMesh.position.set(-0.55, 1.66, -halfL - 0.13);
+            leftWiperMesh.rotation.z = 0.22;
 
-            // 전면 LED 행선판
+            rightWiperMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.04), wiperMat);
+            rightWiperMesh.position.set(0.55, 1.66, -halfL - 0.13);
+            rightWiperMesh.rotation.z = 0.22;
+            busGroup.add(leftWiperMesh, rightWiperMesh);
+
+            // 전면 상단 LED 라이트 바이저 (글씨 없는 그래픽 바)
             const frontLed = new THREE.Mesh(
                 new THREE.PlaneGeometry(1.95, 0.34),
-                new THREE.MeshBasicMaterial({ map: frontSignTex })
+                new THREE.MeshBasicMaterial({ map: frontVisorTex })
             );
             frontLed.position.set(0, H - 0.12, -halfL - 0.1);
             frontLed.rotation.y = Math.PI;
@@ -1656,7 +1749,7 @@
 
             busGroup.add(leftHorn, leftMirrorBox, leftMirrorGlass, rightHorn, rightMirrorBox, rightMirrorGlass);
 
-            // 실내 바닥, 대시보드, 운전대, 디지털 계기판
+            // 실내 바닥, 대시보드, 운전대, 글씨 없는 그래픽 계기판
             const floor = new THREE.Mesh(
                 new THREE.BoxGeometry(W - 0.25, 0.12, L - 0.4),
                 new THREE.MeshStandardMaterial({ color: 0x1e293b })
@@ -1718,12 +1811,12 @@
             const beamMat = new THREE.MeshBasicMaterial({
                 color: 0xfef08a,
                 transparent: true,
-                opacity: 0.11,
+                opacity: 0.12,
                 side: THREE.DoubleSide,
                 depthWrite: false
             });
-            const beamGeo = new THREE.ConeGeometry(2.6, 15, 16, 1, true);
-            beamGeo.translate(0, -7.5, 0);
+            const beamGeo = new THREE.ConeGeometry(2.8, 18, 16, 1, true);
+            beamGeo.translate(0, -9.0, 0);
             beamGeo.rotateX(Math.PI / 2);
 
             headLightBeamLeft = new THREE.Mesh(beamGeo, beamMat);
@@ -1776,6 +1869,7 @@
             busGroup.position.set(busState.x, 0, busState.z);
             busGroup.rotation.y = busState.heading;
             scene.add(busGroup);
+            applyEnvironmentLighting();
         }
 
         function buildBusStopMarker() {
@@ -1814,6 +1908,176 @@
             if (stopBeaconGroup && stop) {
                 stopBeaconGroup.position.set(stop.x, 0, stop.z);
             }
+        }
+
+        // ==========================================
+        // 4-2. 시간대 & 날씨 파티클 시스템
+        // ==========================================
+        function buildWeatherSystem() {
+            const geo = new THREE.BufferGeometry();
+            weatherParticlePositions = new Float32Array(WEATHER_PARTICLE_COUNT * 3);
+            weatherParticleVelocities = new Float32Array(WEATHER_PARTICLE_COUNT);
+
+            for (let i = 0; i < WEATHER_PARTICLE_COUNT; i++) {
+                weatherParticlePositions[i * 3] = (Math.random() - 0.5) * 140;
+                weatherParticlePositions[i * 3 + 1] = Math.random() * 45;
+                weatherParticlePositions[i * 3 + 2] = (Math.random() - 0.5) * 140;
+                weatherParticleVelocities[i] = 0.8 + Math.random() * 0.5;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(weatherParticlePositions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0xbae6fd,
+                size: 0.35,
+                transparent: true,
+                opacity: 0.78
+            });
+
+            weatherParticles = new THREE.Points(geo, mat);
+            weatherParticles.visible = false;
+            scene.add(weatherParticles);
+        }
+
+        function applyEnvironmentLighting() {
+            const tp = TIME_PRESETS[timePresetIndex];
+            const wp = WEATHER_PRESETS[weatherPresetIndex];
+
+            const isOvercast = wp.id !== 'clear';
+            const skyColor = new THREE.Color(tp.sky);
+            const fogColor = new THREE.Color(tp.fog);
+
+            if (isOvercast) {
+                skyColor.lerp(new THREE.Color(wp.id === 'rain' ? 0x334155 : 0x94a3b8), 0.52);
+                fogColor.lerp(new THREE.Color(wp.id === 'rain' ? 0x334155 : 0xcbd5e1), 0.55);
+            }
+
+            if (scene) {
+                scene.background = skyColor;
+                if (scene.fog) {
+                    scene.fog.color.copy(fogColor);
+                    scene.fog.density = tp.fogDensity + (wp.id === 'rain' ? 0.0008 : (wp.id === 'snow' ? 0.0011 : 0));
+                }
+            }
+            if (renderer) {
+                renderer.setClearColor(skyColor, 1);
+            }
+            if (hemiLight) {
+                hemiLight.color.setHex(tp.hemiSky);
+                hemiLight.groundColor.setHex(tp.hemiGround);
+                hemiLight.intensity = tp.hemiInt * (isOvercast ? 0.82 : 1.0);
+            }
+            if (dirLight) {
+                dirLight.color.setHex(tp.dirColor);
+                dirLight.intensity = tp.dirInt * (isOvercast ? 0.55 : 1.0);
+            }
+
+            // 건물 창문 발광 및 가로등 점등
+            const windowGlow = 0.06 + tp.nightFactor * 0.75;
+            buildingMaterials.forEach(m => { m.emissiveIntensity = windowGlow; });
+
+            const lampColor = tp.nightFactor > 0.3 ? 0xfef08a : 0x64748b;
+            streetLampBulbs.forEach(bm => { bm.color.setHex(lampColor); });
+
+            // 버스 전조등 빔 강도 조절
+            const beamOpacity = (tp.nightFactor > 0.3 || isOvercast) ? (0.14 + tp.nightFactor * 0.22) : 0.05;
+            if (headLightBeamLeft) headLightBeamLeft.material.opacity = beamOpacity;
+            if (headLightBeamRight) headLightBeamRight.material.opacity = beamOpacity;
+
+            // 날씨 파티클 스타일 전환
+            if (weatherParticles) {
+                if (wp.id === 'clear') {
+                    weatherParticles.visible = false;
+                } else if (wp.id === 'rain') {
+                    weatherParticles.visible = true;
+                    weatherParticles.material.color.setHex(0x93c5fd);
+                    weatherParticles.material.size = 0.32;
+                    weatherParticles.material.opacity = 0.72;
+                } else if (wp.id === 'snow') {
+                    weatherParticles.visible = true;
+                    weatherParticles.material.color.setHex(0xffffff);
+                    weatherParticles.material.size = 0.58;
+                    weatherParticles.material.opacity = 0.9;
+                }
+            }
+            updateTimeWeatherHUD();
+        }
+
+        function updateTimeAndWeather(dt) {
+            // 게임 중 천천히 실제 시간이 흐름 (1분당 1시간 비율)
+            simTimeHours = (simTimeHours + dt * (1 / 60)) % 24;
+            updateTimeWeatherHUD();
+
+            const wp = WEATHER_PRESETS[weatherPresetIndex];
+            if (weatherParticles && weatherParticles.visible && weatherParticlePositions) {
+                const isRain = wp.id === 'rain';
+                const fallSpeed = isRain ? 34.0 : 5.2;
+
+                for (let i = 0; i < WEATHER_PARTICLE_COUNT; i++) {
+                    const idx = i * 3;
+                    const velScale = weatherParticleVelocities[i];
+                    weatherParticlePositions[idx + 1] -= fallSpeed * velScale * dt;
+
+                    if (!isRain) {
+                        // 눈송이 좌우 살랑거림
+                        weatherParticlePositions[idx] += Math.sin(performance.now() * 0.002 + i) * 1.4 * dt;
+                    } else {
+                        weatherParticlePositions[idx] -= 2.5 * dt;
+                    }
+
+                    if (weatherParticlePositions[idx + 1] < 0) {
+                        weatherParticlePositions[idx] = busState.x + (Math.random() - 0.5) * 130;
+                        weatherParticlePositions[idx + 1] = 38 + Math.random() * 12;
+                        weatherParticlePositions[idx + 2] = busState.z + (Math.random() - 0.5) * 130;
+                    }
+                }
+                weatherParticles.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // 비/눈 올 때 전면 와이퍼 자동 작동
+            if (leftWiperMesh && rightWiperMesh) {
+                if (wp.id !== 'clear') {
+                    wiperPhase += dt * (wp.id === 'rain' ? 5.2 : 2.8);
+                    const angle = 0.22 + (Math.sin(wiperPhase) * 0.5 + 0.5) * 0.85;
+                    leftWiperMesh.rotation.z = angle;
+                    rightWiperMesh.rotation.z = angle;
+                } else {
+                    leftWiperMesh.rotation.z = 0.22;
+                    rightWiperMesh.rotation.z = 0.22;
+                }
+            }
+        }
+
+        function updateTimeWeatherHUD() {
+            const tp = TIME_PRESETS[timePresetIndex];
+            const wp = WEATHER_PRESETS[weatherPresetIndex];
+
+            const hh = Math.floor(simTimeHours).toString().padStart(2, '0');
+            const mm = Math.floor((simTimeHours % 1) * 60).toString().padStart(2, '0');
+
+            const tIcon = document.getElementById('hud-time-icon');
+            const tText = document.getElementById('hud-time-text');
+            if (tIcon) tIcon.textContent = tp.icon;
+            if (tText) tText.textContent = `${tp.label} ${hh}:${mm} (T)`;
+
+            const wIcon = document.getElementById('hud-weather-icon');
+            const wText = document.getElementById('hud-weather-text');
+            if (wIcon) wIcon.textContent = wp.icon;
+            if (wText) wText.textContent = `${wp.label} (R)`;
+        }
+
+        function cycleTimePreset() {
+            timePresetIndex = (timePresetIndex + 1) % TIME_PRESETS.length;
+            const tp = TIME_PRESETS[timePresetIndex];
+            simTimeHours = tp.hour;
+            applyEnvironmentLighting();
+            showToast(`시간대가 [${tp.label}]으로 변경되었습니다.`, tp.icon);
+        }
+
+        function cycleWeatherPreset() {
+            weatherPresetIndex = (weatherPresetIndex + 1) % WEATHER_PRESETS.length;
+            const wp = WEATHER_PRESETS[weatherPresetIndex];
+            applyEnvironmentLighting();
+            showToast(`날씨가 [${wp.label}]으로 변경되었습니다.`, wp.icon);
         }
 
         function buildGuidelineSystem() {
@@ -2428,7 +2692,6 @@
 
             if (onHighway) {
                 if (busState.z <= -1645) {
-                    // 고속도로 종점 휴게소 회차
                     return { x: busState.x < 0 ? 4.2 : -4.2, z: -1580, isCorner: true };
                 }
                 const headingNorth = Math.cos(busState.heading) >= 0;
@@ -2444,10 +2707,10 @@
 
             if (!busState.freeAutoTarget || Math.hypot(busState.x - busState.freeAutoTarget.x, busState.z - busState.freeAutoTarget.z) < 16) {
                 const dirs = [
-                    { dx: 0, dz: -1 }, // 북
-                    { dx: 1, dz: 0 },  // 동
-                    { dx: 0, dz: 1 },  // 남
-                    { dx: -1, dz: 0 }  // 서
+                    { dx: 0, dz: -1 },
+                    { dx: 1, dz: 0 },
+                    { dx: 0, dz: 1 },
+                    { dx: -1, dz: 0 }
                 ];
                 const fwdX = -Math.sin(busState.heading);
                 const fwdZ = -Math.cos(busState.heading);
@@ -2469,7 +2732,6 @@
                     }
                 }
 
-                // 우측 차선 오프셋 적용
                 const laneOffsetX = chosen.dz !== 0 ? (chosen.dz < 0 ? 3.6 : -3.6) : 0;
                 const laneOffsetZ = chosen.dx !== 0 ? (chosen.dx > 0 ? 3.6 : -3.6) : 0;
 
@@ -2488,7 +2750,6 @@
         }
 
         function computeFullAutopilotControls(dt) {
-            const spec = VEHICLE_TYPES[selectedVehicleId];
             const sinH = Math.sin(busState.heading);
             const cosH = Math.cos(busState.heading);
 
@@ -2503,7 +2764,6 @@
                     ? currentGuidePath
                     : computeRoadGuidePath(busState.x, busState.z, targetStop.x, targetStop.z);
 
-                // 경로 상 전방 16m 지점 탐색
                 let remain = 16.0;
                 lookaheadPt = { x: targetStop.x, z: targetStop.z };
                 for (let i = 0; i < path.length - 1; i++) {
@@ -2531,7 +2791,6 @@
                 if (freePt.isCorner) desiredSpeed = Math.min(desiredSpeed, 9.5);
             }
 
-            // 조향 목표각 계산 (Pure Pursuit)
             let desiredSteer = 0;
             if (lookaheadPt) {
                 const tx = lookaheadPt.x - busState.x;
@@ -2548,7 +2807,6 @@
                 );
             }
 
-            // 정류장 자동 개문 승하차 처리
             if (shouldOpenDoorAtStop && Math.abs(busState.speed) < 0.3) {
                 if (!busState.doorOpen && !isBoardingCompleteForCurrentStop) {
                     busState.doorOpen = true;
@@ -2560,7 +2818,6 @@
                 SoundFX.playDoor();
             }
 
-            // 전방 AI 차량 및 보행자 충돌 방지 감속
             for (let i = 0; i < aiVehicles.length; i++) {
                 const car = aiVehicles[i];
                 const dx = car.mesh.position.x - busState.x;
@@ -2639,7 +2896,6 @@
                         showToast("출입문이 열려 있습니다! [E] 키를 눌러 문을 닫고 출발하세요.", "🚪");
                     }
                 } else if (busState.autoMode === 'full' && autoControl) {
-                    // 2단계: 완전 오토 가감속 제어
                     const speedDiff = autoControl.desiredSpeed - busState.speed;
                     if (autoControl.desiredSpeed === 0 && Math.abs(busState.speed) < 0.25) {
                         busState.speed = 0;
@@ -2662,7 +2918,6 @@
                         busState.battery = Math.max(0, busState.battery - batteryLoad * dt);
                     }
                 } else if (busState.autoMode === 'cruise') {
-                    // 1단계: 속도 고정 (크루즈 컨트롤) 제어
                     const speedDiff = busState.cruiseTargetSpeed - busState.speed;
                     if (Math.abs(speedDiff) < 0.12) {
                         busState.speed = busState.cruiseTargetSpeed;
@@ -2679,7 +2934,6 @@
                     const drainRate = 0.05 + speedFactor * 0.45 + 0.22;
                     busState.battery = Math.max(0, busState.battery - drainRate * dt);
                 } else {
-                    // 3단계 / 기본: 수동 운전 (출발 초반에는 속도가 부드럽고 천천히 증가하고, 이후 최고속도 제한 없이 가속)
                     if ((keys.forward || keys.backward) && !keys.brake) {
                         busState.throttleRamp = Math.min(1, busState.throttleRamp + dt * 1.15);
                     } else {
@@ -2687,7 +2941,6 @@
                     }
 
                     const speedAbs = Math.abs(busState.speed);
-                    // 0 ~ 45 km/h(12.5 m/s) 초반 구간에서는 실제 대형 버스처럼 점진적으로 출력 상승
                     const lowSpeedFactor = 0.28 + 0.72 * Math.min(1, speedAbs / 12.5);
                     const progressiveAccel = accelForce * (0.35 + 0.65 * busState.throttleRamp) * lowSpeedFactor;
 
@@ -2736,7 +2989,7 @@
                 }
             }
 
-            // 조향 처리 (회전 응답성 및 선회각 대폭 향상)
+            // 조향 처리
             const speedAssist = Math.max(0.58, 1.0 - Math.max(0, Math.abs(busState.speed) - 24) * 0.008);
             const effectiveMaxSteer = busState.maxSteerAngle * speedAssist;
             const steerSpeed = 3.5;
@@ -2757,7 +3010,7 @@
                 }
             }
 
-            // 다중 서브스텝 정밀 이동 및 충돌 판정 (선회 민첩도 1.28배 반영)
+            // 다중 서브스텝 정밀 이동 및 충돌 판정
             if (Math.abs(busState.speed) > 0.01) {
                 const totalTravel = Math.abs(busState.speed * dt);
                 const subSteps = Math.max(1, Math.min(16, Math.ceil(totalTravel / 1.1)));
@@ -3156,16 +3409,27 @@
         }
 
         // ==========================================
-        // 8. 1인칭 / 3인칭 시점 제어 (V 키) & 레이더 미니맵
+        // 8. 1인칭 / 3인칭 시점 제어 (V 키 & 마우스 자유 회전) & 레이더 미니맵
         // ==========================================
+        function resetCameraAngles() {
+            camYawOffset = 0;
+            camPitchOffset = 0;
+            camZoomDistance = 0;
+        }
+
         function toggleCameraView() {
             isFirstPerson = !isFirstPerson;
-            cockpitLookYaw = 0;
+            resetCameraAngles();
             const viewText = document.getElementById('hud-view-text');
             if (viewText) {
                 viewText.textContent = isFirstPerson ? '시점: 1인칭 운전석 (V)' : '시점: 3인칭 (V)';
             }
-            showToast(isFirstPerson ? "1인칭 운전석 시점으로 전환되었습니다." : "3인칭 추격 시점으로 전환되었습니다.", "🎥");
+            showToast(
+                isFirstPerson
+                    ? "1인칭 운전석 시점 (마우스 드래그로 좌우·상하 시선 이동)"
+                    : "3인칭 시점 (마우스 드래그로 360도 회전 · 휠 줌 · 더블클릭 정면 복귀)",
+                "🎥"
+            );
         }
 
         function updateCamera(dt) {
@@ -3195,24 +3459,33 @@
 
                 camera.position.set(camX, camY, camZ);
 
-                const lookYaw = busState.heading + cockpitLookYaw - busState.steerAngle * 0.15;
-                const lookTargetX = camX - Math.sin(lookYaw) * 24;
-                const lookTargetY = camY - 0.85;
-                const lookTargetZ = camZ - Math.cos(lookYaw) * 24;
+                const lookYaw = busState.heading + camYawOffset - busState.steerAngle * 0.15;
+                const lookPitch = -0.04 + camPitchOffset;
+                const cosP = Math.cos(lookPitch);
+                const lookTargetX = camX - Math.sin(lookYaw) * cosP * 24;
+                const lookTargetY = camY + Math.sin(lookPitch) * 24;
+                const lookTargetZ = camZ - Math.cos(lookYaw) * cosP * 24;
                 camera.lookAt(lookTargetX, lookTargetY, lookTargetZ);
             } else {
-                const distBehind = halfL + 7.2 + Math.min(4.0, speedKmh * 0.02);
-                const heightAbove = 5.4;
+                // 3인칭 전방위 360도 오빗 + 상하 각도 + 휠 줌 카메라
+                const baseDist = halfL + 7.4 + Math.min(4.0, speedKmh * 0.02) + camZoomDistance;
+                const distBehind = Math.max(5.5, Math.min(28.0, baseDist));
 
-                const desiredX = busState.x + sinH * distBehind;
-                const desiredY = heightAbove;
-                const desiredZ = busState.z + cosH * distBehind;
+                const orbitYaw = busState.heading + camYawOffset;
+                const orbitPitch = Math.max(-0.18, Math.min(1.05, 0.28 + camPitchOffset));
 
-                camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, dt * 10));
+                const horizDist = distBehind * Math.cos(orbitPitch);
+                const vertHeight = Math.max(1.3, 2.0 + distBehind * Math.sin(orbitPitch));
 
-                const lookAheadX = busState.x - sinH * 9;
-                const lookAheadZ = busState.z - cosH * 9;
-                camera.lookAt(lookAheadX, 2.0, lookAheadZ);
+                const desiredX = busState.x + Math.sin(orbitYaw) * horizDist;
+                const desiredY = vertHeight;
+                const desiredZ = busState.z + Math.cos(orbitYaw) * horizDist;
+
+                camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, dt * 12));
+
+                const lookAheadX = busState.x - Math.sin(orbitYaw) * 4.5;
+                const lookAheadZ = busState.z - Math.cos(orbitYaw) * 4.5;
+                camera.lookAt(lookAheadX, 2.1, lookAheadZ);
             }
         }
 
@@ -3332,7 +3605,6 @@
             minimapCtx.fill();
         }
 
-        // WebGL 미지원 환경을 위한 자동 3D 원근 투영 2D 캔버스 폴백 렌더러
         function renderFallback2D() {
             const canvas = document.getElementById('game-canvas');
             if (!canvas || !fallback2DCtx) return;
@@ -3355,7 +3627,6 @@
             ctx.fillStyle = busState.z < -530 ? '#1e3a2f' : '#334155';
             ctx.fillRect(0, horizonY, w, h - horizonY);
 
-            // 원근 도로 표현
             ctx.fillStyle = '#1e293b';
             ctx.beginPath();
             ctx.moveTo(w * 0.44, horizonY);
@@ -3365,7 +3636,6 @@
             ctx.closePath();
             ctx.fill();
 
-            // 중앙선 애니메이션
             ctx.strokeStyle = '#facc15';
             ctx.lineWidth = 4;
             ctx.setLineDash([28, 22]);
@@ -3376,7 +3646,6 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // 3인칭 시점일 때 전기버스 후면 그래픽 표시
             if (!isFirstPerson) {
                 const spec = VEHICLE_TYPES[selectedVehicleId];
                 const bx = w * 0.5 - 65;
@@ -3394,7 +3663,7 @@
         }
 
         // ==========================================
-        // 9. 키보드, 마우스, 터치 및 모달 이벤트 바인딩
+        // 9. 키보드, 마우스(1·3인칭 자유 시점), 터치 및 모달 이벤트 바인딩
         // ==========================================
         function setupControls() {
             window.addEventListener('keydown', (e) => {
@@ -3433,6 +3702,12 @@
                     case 'KeyF':
                         cycleAutoMode();
                         break;
+                    case 'KeyT':
+                        cycleTimePreset();
+                        break;
+                    case 'KeyR':
+                        cycleWeatherPreset();
+                        break;
                     case 'KeyH':
                         SoundFX.playHorn();
                         break;
@@ -3463,22 +3738,74 @@
                 }
             });
 
+            // 1인칭 & 3인칭 모두 지원하는 마우스/터치 시점 제어
             const canvas = document.getElementById('game-canvas');
             if (canvas) {
+                const applyLookDelta = (deltaX, deltaY) => {
+                    if (isFirstPerson) {
+                        camYawOffset = Math.max(-1.45, Math.min(1.45, camYawOffset - deltaX * 0.005));
+                        camPitchOffset = Math.max(-0.55, Math.min(0.65, camPitchOffset - deltaY * 0.004));
+                    } else {
+                        camYawOffset = normalizeAngle(camYawOffset - deltaX * 0.0065);
+                        camPitchOffset = Math.max(-0.32, Math.min(0.85, camPitchOffset + deltaY * 0.005));
+                    }
+                };
+
                 canvas.addEventListener('mousedown', (e) => {
                     isDraggingLook = true;
                     lastPointerX = e.clientX;
+                    lastPointerY = e.clientY;
                 });
-                window.addEventListener('mouseup', () => { isDraggingLook = false; });
+                window.addEventListener('mouseup', () => {
+                    isDraggingLook = false;
+                });
                 window.addEventListener('mousemove', (e) => {
-                    if (!isDraggingLook || !isFirstPerson) return;
+                    if (!isDraggingLook) return;
                     const deltaX = e.clientX - lastPointerX;
+                    const deltaY = e.clientY - lastPointerY;
                     lastPointerX = e.clientX;
-                    cockpitLookYaw = Math.max(-1.1, Math.min(1.1, cockpitLookYaw - deltaX * 0.005));
+                    lastPointerY = e.clientY;
+                    applyLookDelta(deltaX, deltaY);
+                });
+
+                // 마우스 휠로 3인칭 시점 줌 인/아웃
+                canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    if (!isFirstPerson) {
+                        camZoomDistance = Math.max(-4.5, Math.min(16.0, camZoomDistance + e.deltaY * 0.01));
+                    }
+                }, { passive: false });
+
+                // 더블클릭 시 정면 시점으로 깔끔히 복귀
+                canvas.addEventListener('dblclick', () => {
+                    resetCameraAngles();
+                    showToast("정면 시점으로 초기화되었습니다.", "🎥");
+                });
+
+                // 모바일/터치 드래그 시점 회전 지원
+                canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 1) {
+                        isDraggingLook = true;
+                        lastPointerX = e.touches[0].clientX;
+                        lastPointerY = e.touches[0].clientY;
+                    }
+                }, { passive: true });
+                canvas.addEventListener('touchmove', (e) => {
+                    if (!isDraggingLook || e.touches.length !== 1) return;
+                    const deltaX = e.touches[0].clientX - lastPointerX;
+                    const deltaY = e.touches[0].clientY - lastPointerY;
+                    lastPointerX = e.touches[0].clientX;
+                    lastPointerY = e.touches[0].clientY;
+                    applyLookDelta(deltaX, deltaY);
+                }, { passive: true });
+                canvas.addEventListener('touchend', () => {
+                    isDraggingLook = false;
                 });
             }
 
             const viewBtn = document.getElementById('btn-view-toggle');
+            const timeBtn = document.getElementById('btn-time-toggle');
+            const weatherBtn = document.getElementById('btn-weather-toggle');
             const autoBtn = document.getElementById('btn-auto-toggle');
             const modeBtn = document.getElementById('btn-mode-toggle');
             const doorBtn = document.getElementById('btn-door');
@@ -3487,6 +3814,8 @@
             const towBtn = document.getElementById('btn-emergency-tow');
 
             if (viewBtn) viewBtn.addEventListener('click', toggleCameraView);
+            if (timeBtn) timeBtn.addEventListener('click', cycleTimePreset);
+            if (weatherBtn) weatherBtn.addEventListener('click', cycleWeatherPreset);
             if (autoBtn) autoBtn.addEventListener('click', cycleAutoMode);
             if (modeBtn) modeBtn.addEventListener('click', () => setGameMode(gameMode === 'objective' ? 'free' : 'objective'));
             if (doorBtn) doorBtn.addEventListener('click', toggleBusDoor);
@@ -3619,6 +3948,7 @@
                     updateChargingSystem(dt);
                     updateStopMission(dt);
                     if (!useFallback2DRenderer) {
+                        updateTimeAndWeather(dt);
                         updateGuidelineSystem(now);
                         updateAITraffic(dt);
                         updatePedestrians(dt);
