@@ -287,13 +287,15 @@
                 </div>
                 <div class="flex items-center gap-3 mt-1.5 text-xs text-slate-300 flex-wrap">
                     <span id="hud-stop-dist" class="font-bold text-amber-300">거리: -- m</span>
-                    <span>•</span>
-                    <span>승객 <strong id="hud-passengers" class="text-white">4</strong>명</span>
-                    <span>•</span>
-                    <span>운임 <strong id="hud-fare" class="text-emerald-300">₩6,000</strong></span>
-                    <span id="hud-safety-box" class="inline-flex items-center gap-1">
+                    <span id="hud-objective-stats" class="inline-flex items-center gap-2 flex-wrap">
                         <span>•</span>
-                        <span>안전점수 <strong id="hud-safety-score" class="text-sky-300">1,000</strong>점</span>
+                        <span>승객 <strong id="hud-passengers" class="text-white">4</strong>명</span>
+                        <span>•</span>
+                        <span>운임 <strong id="hud-fare" class="text-emerald-300">₩6,000</strong></span>
+                        <span id="hud-safety-box" class="inline-flex items-center gap-1">
+                            <span>•</span>
+                            <span>안전점수 <strong id="hud-safety-score" class="text-sky-300">1,000</strong>점</span>
+                        </span>
                     </span>
                 </div>
                 <!-- 전방 교차로 신호등 실시간 안내 -->
@@ -308,9 +310,9 @@
                     </div>
                     <span id="hud-signal-dist" class="text-[11px] font-bold text-slate-400">순항 구간</span>
                 </div>
-                <!-- 실시간 차선 및 중앙선 침범 감지 안내 -->
+                <!-- 실시간 차선 · 버스전용차로 · 중앙선 침범 감지 안내 -->
                 <div id="hud-lane-box" class="mt-1.5 px-3 py-1 rounded-xl bg-slate-900 flex items-center justify-between gap-2" style="border: 1px solid rgba(16, 185, 129, 0.25);">
-                    <span id="hud-lane-text" class="text-[11px] font-bold text-emerald-300">🛣️ 차선: 우측 정상 주행</span>
+                    <span id="hud-lane-text" class="text-[11px] font-bold text-emerald-300">🛣️ 차선: 6차선 · 버스전용차로</span>
                     <span id="hud-lane-sub" class="text-[10px] font-medium text-slate-400">중앙선 준수</span>
                 </div>
                 <!-- 승하차 진행 게이지 -->
@@ -387,6 +389,12 @@
                     </svg>
                     <span id="hud-view-text">시점: 3인칭 (V)</span>
                 </button>
+
+                <!-- 소리 켜기/끄기 버튼 (M 키) -->
+                <button id="btn-sound-toggle" class="glass-panel control-btn rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-300 cursor-pointer" title="소리 켜기/끄기 (M)">
+                    <span id="hud-sound-icon">🔊</span>
+                    <span id="hud-sound-text">소리: ON (M)</span>
+                </button>
             </div>
 
             <div class="hidden md:flex glass-panel rounded-xl px-3 py-1.5 text-[11px] text-slate-300 gap-3">
@@ -396,7 +404,7 @@
                 <span><kbd>C</kbd> 충전</span>
                 <span><kbd>F</kbd> 오토</span>
                 <span><kbd>T</kbd> 시간 · <kbd>R</kbd> 날씨</span>
-                <span><kbd>V</kbd> 시점 · 마우스 드래그 시점회전</span>
+                <span><kbd>V</kbd> 시점 · <kbd>M</kbd> 소리</span>
             </div>
         </div>
     </div>
@@ -520,7 +528,7 @@
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-sky-300 text-xs font-bold mb-2">
                 <span>⚡ 전기버스 3종 선택</span>
                 <span>•</span>
-                <span>🌦️ 시간·날씨 전환</span>
+                <span>🚌 2·4·6차선 & 버스전용차로</span>
                 <span>•</span>
                 <span>🎥 마우스 자유 시점</span>
             </div>
@@ -567,7 +575,7 @@
             <div class="mt-4 text-left">
                 <div class="text-xs font-extrabold text-emerald-300 mb-1.5 flex items-center gap-1.5">
                     <span>2. 운행 노선 선택</span>
-                    <span class="text-[11px] font-normal text-slate-400">(도심 & 고속도로 전용 정차 베이 연동)</span>
+                    <span class="text-[11px] font-normal text-slate-400">(도심 인도 정류장 & 고속도로 쉼터 연동)</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button type="button" data-route="city_loop" class="route-card selected-card cursor-pointer rounded-2xl p-3 text-left">
@@ -626,8 +634,73 @@
 
     <script>
         // ==========================================
-        // 1. 버스 차종 & 노선 데이터 정의
+        // 1. 맵 · 다차선 도로망 · 버스 차종 & 노선 데이터 정의
         // ==========================================
+        const BLOCK_SPACING = 105;
+        const CITY_GRID_SIZE = 10;
+        const HIGHWAY_WIDTH = 22;
+        const HIGHWAY_END_Z = -1650;
+
+        // 도로별 차선 수 (왕복 2차선=11m, 왕복 4차선=16m, 왕복 6차선=24m) & 버스전용차로 설정
+        function getSegmentRoadConfig(isVertical, gridIndex, segIndex) {
+            const absG = Math.abs(gridIndex);
+
+            // 중심 간선축 (0번, ±2번 도로): 도심 핵심 구간은 왕복 6차선 + 파란색 버스전용차로, 외곽으로 갈수록 4차선으로 부드럽게 축소
+            if (absG === 0 || absG === 2) {
+                if (segIndex >= -3 && segIndex <= 2) {
+                    return { lanes: 6, width: 24, hasBusLane: true };
+                } else if (segIndex === -4 || segIndex === 3) {
+                    return { lanes: 4, width: 16, hasBusLane: true };
+                } else {
+                    return { lanes: 4, width: 16, hasBusLane: false };
+                }
+            }
+
+            // 중간 순환축 (±1번, ±3번 도로): 중심부는 4차선(일부 버스전용차로), 외곽 블록은 왕복 2차선으로 부드럽게 연결
+            if (absG === 1 || absG === 3) {
+                if (segIndex >= -3 && segIndex <= 2) {
+                    const busLane = (absG === 1 && (Math.abs(segIndex) % 2 === 0));
+                    return { lanes: 4, width: 16, hasBusLane: busLane };
+                } else {
+                    return { lanes: 2, width: 11, hasBusLane: false };
+                }
+            }
+
+            // 외곽 순환축 (±4번, ±5번 도로): 터미널 인근은 4차선, 나머지는 왕복 2차선
+            if (segIndex >= -1 && segIndex <= 0) {
+                return { lanes: 4, width: 16, hasBusLane: false };
+            }
+            return { lanes: 2, width: 11, hasBusLane: false };
+        }
+
+        // 특정 도로 축의 임의 좌표(alongCoord)에서의 정확한 도로 설정 및 폭 반환
+        function getRoadConfigAtCoord(isVertical, gridIndex, alongCoord) {
+            const halfGrid = CITY_GRID_SIZE / 2;
+            const segIdx = Math.max(-halfGrid, Math.min(halfGrid - 1, Math.floor(alongCoord / BLOCK_SPACING)));
+            return getSegmentRoadConfig(isVertical, gridIndex, segIdx);
+        }
+
+        // 교차로(gx, gz)에서 남북/동서 도로의 최대 폭 반환
+        function getIntersectionDimensions(gx, gz) {
+            const halfGrid = CITY_GRID_SIZE / 2;
+            const vPrev = getSegmentRoadConfig(true, gx, Math.max(-halfGrid, gz - 1));
+            const vNext = getSegmentRoadConfig(true, gx, Math.min(halfGrid - 1, gz));
+            const hPrev = getSegmentRoadConfig(false, gz, Math.max(-halfGrid, gx - 1));
+            const hNext = getSegmentRoadConfig(false, gz, Math.min(halfGrid - 1, gx));
+
+            return {
+                vWidth: Math.max(vPrev.width, vNext.width),
+                hWidth: Math.max(hPrev.width, hNext.width)
+            };
+        }
+
+        // 도로 폭에 맞춘 우측 차선(또는 버스전용차로) 중심 오프셋 계산
+        function getRightLaneCenterOffset(roadWidth) {
+            if (roadWidth >= 22) return 8.2;   // 6차선(폭 24m) 우측 3차로(버스전용차로) 중심
+            if (roadWidth >= 15) return 4.4;   // 4차선(폭 16m) 우측 2차로 중심
+            return 2.75;                       // 2차선(폭 11m) 우측 1차로 중심
+        }
+
         const VEHICLE_TYPES = {
             city_ev: {
                 id: 'city_ev',
@@ -679,26 +752,88 @@
             }
         };
 
-        // 3종 버스 노선 데이터
-        // 모든 정류장 정차 지점(x, z)은 도로 가장자리 차선(인도 연석 바로 옆)에 배치되고,
-        // 정류장 승강장 쉘터(shelter)는 도로 바깥 인도 위(sidewalk)에만 설치되도록 설계
-        const ROUTES = {
+        // 모든 정류장은 교차로와 차선 테이퍼 구간에서 충분히 떨어진 블록 중앙(segIndex + 0.5)에 배치되며,
+        // 실제 도로 폭(11m/16m/24m)을 자동 계산하여 버스 정차 위치는 차도 우측 끝, 승강장 쉘터는 도로 바깥 인도 위에만 설치됨!
+        function buildResolvedStops(stopDefs) {
+            return stopDefs.map(def => {
+                if (def.type === 'highway_rest') {
+                    // 고속도로 폭 22m(±11m) 바깥 전용 쉼터 부지(x = 14.5m 정차, x = 18.8m 인도 승강장)
+                    return {
+                        name: def.name,
+                        x: 14.2,
+                        z: def.z,
+                        shelterX: 18.8,
+                        shelterZ: def.z,
+                        shelterYaw: 0,
+                        isBay: true
+                    };
+                }
+                if (def.type === 'highway_plaza') {
+                    // 종점 회차광장 북쪽 전용 승강장 섬 보도
+                    return {
+                        name: def.name,
+                        x: -18,
+                        z: -1690.5,
+                        shelterX: -18,
+                        shelterZ: -1696.2,
+                        shelterYaw: Math.PI / 2,
+                        isBay: true
+                    };
+                }
+
+                const cfg = getSegmentRoadConfig(def.isVertical, def.gridIndex, def.segIndex);
+                const halfW = cfg.width / 2;
+                const stopEdgeOffset = halfW - 1.9;
+                const shelterSidewalkOffset = halfW + 2.3;
+                const alongPos = (def.segIndex + 0.5) * BLOCK_SPACING;
+
+                if (def.isVertical) {
+                    const roadX = def.gridIndex * BLOCK_SPACING;
+                    // dir = -1 (북행 -Z -> 동측 +X 인도), dir = 1 (남행 +Z -> 서측 -X 인도)
+                    const sideSign = def.dir < 0 ? 1 : -1;
+                    return {
+                        name: def.name,
+                        x: roadX + sideSign * stopEdgeOffset,
+                        z: alongPos,
+                        shelterX: roadX + sideSign * shelterSidewalkOffset,
+                        shelterZ: alongPos,
+                        shelterYaw: sideSign > 0 ? 0 : Math.PI,
+                        isBay: false
+                    };
+                } else {
+                    const roadZ = def.gridIndex * BLOCK_SPACING;
+                    // dir = 1 (동행 +X -> 남측 +Z 인도), dir = -1 (서행 -X -> 북측 -Z 인도)
+                    const sideSign = def.dir > 0 ? 1 : -1;
+                    return {
+                        name: def.name,
+                        x: alongPos,
+                        z: roadZ + sideSign * stopEdgeOffset,
+                        shelterX: alongPos,
+                        shelterZ: roadZ + sideSign * shelterSidewalkOffset,
+                        shelterYaw: sideSign > 0 ? -Math.PI / 2 : Math.PI / 2,
+                        isBay: false
+                    };
+                }
+            });
+        }
+
+        const ROUTE_DEFS = {
             city_loop: {
                 id: 'city_loop',
                 number: '472',
                 badgePrefix: '간선',
                 badgeClass: 'bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
                 subtitle: '서울 메가도심 대순환',
-                stops: [
-                    { name: "서울역 환승센터", x: 6.2, z: -90, side: 'east' },
-                    { name: "숭례문 · 남대문시장", x: 216.2, z: -210, side: 'east' },
-                    { name: "동대문 DDP · 종로5가", x: 426.2, z: -315, side: 'east' },
-                    { name: "을지로3가 · 청계광장", x: 210, z: -426.2, side: 'north' },
-                    { name: "광화문 · 경복궁역", x: -111.2, z: -420, side: 'west' },
-                    { name: "서대문 · 독립문역", x: -426.2, z: -105, side: 'west' },
-                    { name: "여의도 · 마포대교 북단", x: -315, z: 308.8, side: 'south' },
-                    { name: "잠실역 · 롯데월드타워", x: 315, z: 308.8, side: 'south' },
-                    { name: "강남역 중앙차로", x: 98.8, z: 180, side: 'west' }
+                stopDefs: [
+                    { name: "서울역 환승센터", isVertical: true, gridIndex: 0, segIndex: -1, dir: -1 },
+                    { name: "숭례문 · 남대문시장", isVertical: true, gridIndex: 2, segIndex: -2, dir: -1 },
+                    { name: "동대문 DDP · 종로5가", isVertical: true, gridIndex: 4, segIndex: -3, dir: -1 },
+                    { name: "을지로3가 · 청계광장", isVertical: false, gridIndex: -4, segIndex: 1, dir: -1 },
+                    { name: "광화문 · 경복궁역", isVertical: true, gridIndex: -1, segIndex: -4, dir: 1 },
+                    { name: "서대문 · 독립문역", isVertical: true, gridIndex: -4, segIndex: -1, dir: 1 },
+                    { name: "여의도 · 마포대교 북단", isVertical: false, gridIndex: 3, segIndex: -3, dir: 1 },
+                    { name: "잠실역 · 롯데월드타워", isVertical: false, gridIndex: 3, segIndex: 2, dir: 1 },
+                    { name: "강남역 중앙버스전용차로", isVertical: true, gridIndex: 1, segIndex: 1, dir: 1 }
                 ]
             },
             metro_express: {
@@ -707,12 +842,12 @@
                 badgePrefix: '광역',
                 badgeClass: 'bg-rose-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
                 subtitle: '메가도심 ↔ 외곽 고속급행',
-                stops: [
-                    { name: "강남역 광역환승센터", x: 308.8, z: 210, side: 'west' },
-                    { name: "서울역 · 시청 광역정류장", x: 6.2, z: -210, side: 'east' },
-                    { name: "외곽 고속도로 제1휴게소", x: 9.0, z: -960, side: 'hw_east' },
-                    { name: "고속도로 종점 회차광장", x: -18, z: -1684, side: 'plaza_north' },
-                    { name: "광화문 · 광역환승센터", x: -321.2, z: -105, side: 'west' }
+                stopDefs: [
+                    { name: "강남역 광역환승센터", isVertical: true, gridIndex: 3, segIndex: 1, dir: -1 },
+                    { name: "서울역 · 시청 광역정류장", isVertical: true, gridIndex: 0, segIndex: -2, dir: -1 },
+                    { name: "외곽 고속도로 제1휴게소", type: 'highway_rest', z: -960 },
+                    { name: "고속도로 종점 회차광장", type: 'highway_plaza' },
+                    { name: "광화문 · 광역환승센터", isVertical: true, gridIndex: -3, segIndex: -1, dir: 1 }
                 ]
             },
             highway_shuttle: {
@@ -721,14 +856,22 @@
                 badgePrefix: '직통',
                 badgeClass: 'bg-amber-600 text-white text-xs font-black px-2 py-0.5 rounded-md tracking-tight',
                 subtitle: '외곽 고속도로 초고속 셔틀',
-                stops: [
-                    { name: "북부 고속터미널 게이트", x: 6.2, z: -420, side: 'east' },
-                    { name: "고속도로 제1쉼터", x: 9.0, z: -960, side: 'hw_east' },
-                    { name: "고속도로 종점 휴게소", x: -18, z: -1684, side: 'plaza_north' },
-                    { name: "남부 도심 종합터미널", x: -216.2, z: 420, side: 'west' }
+                stopDefs: [
+                    { name: "북부 고속터미널 게이트", isVertical: true, gridIndex: 0, segIndex: -4, dir: -1 },
+                    { name: "고속도로 제1쉼터", type: 'highway_rest', z: -960 },
+                    { name: "고속도로 종점 휴게소", type: 'highway_plaza' },
+                    { name: "남부 도심 종합터미널", isVertical: true, gridIndex: -2, segIndex: 3, dir: 1 }
                 ]
             }
         };
+
+        const ROUTES = {};
+        Object.keys(ROUTE_DEFS).forEach(key => {
+            ROUTES[key] = {
+                ...ROUTE_DEFS[key],
+                stops: buildResolvedStops(ROUTE_DEFS[key].stopDefs)
+            };
+        });
 
         let selectedVehicleId = 'city_ev';
         let selectedRouteId = 'city_loop';
@@ -736,13 +879,13 @@
 
         // 전기버스 물리 & 배터리 상태
         const busState = {
-            x: 0,
+            x: 8.2,
             z: 210,
             heading: 0,
             speed: 0,
             throttleRamp: 0,
             steerAngle: 0,
-            maxSteerAngle: 0.76,
+            maxSteerAngle: 0.58,
             doorOpen: false,
             doorAnimProgress: 0,
             passengers: 4,
@@ -753,6 +896,8 @@
             activeChargerIndex: -1,
             isRegenerating: false,
             isCrossingCenterLine: false,
+            isOnBusLane: false,
+            currentRoadLanes: 6,
             autoMode: 'off',
             cruiseTargetSpeed: 0,
             freeAutoTarget: null
@@ -766,13 +911,6 @@
             brake: false
         };
 
-        // 맵 상수
-        const BLOCK_SPACING = 105;
-        const ROAD_WIDTH = 16;
-        const CITY_GRID_SIZE = 10;
-        const HIGHWAY_WIDTH = 22;
-        const HIGHWAY_END_Z = -1650;
-
         let currentStopIndex = 0;
         let stopBeaconGroup, stopRingMesh;
         let boardingProgress = 0;
@@ -782,8 +920,8 @@
         let lastLowBatteryWarnTime = 0;
         let lastCenterLinePenaltyTime = 0;
 
-        // 교차로 신호등 상태 및 공유 머티리얼 (성능 최적화)
-        const SIGNAL_CYCLE_DURATION = 28.0; // 28초 주기 (14초 교대)
+        // 교차로 신호등 상태 및 공유 머티리얼
+        const SIGNAL_CYCLE_DURATION = 28.0;
         let signalCycleTimer = 0;
         const signalLampMaterials = {
             even: { nsRed: null, nsYellow: null, nsGreen: null, ewRed: null, ewYellow: null, ewGreen: null },
@@ -800,12 +938,12 @@
         const policeCars = [];
         let policeOfficer = null;
 
-        // 전기버스 급속 충전소 위치 (도로 바깥 전용 베이)
+        // 전기버스 급속 충전소 위치 (도로 바깥 전용 충전 베이)
         const chargingStations = [
-            { name: "동부 차고지 급속충전소", x: 196.2, z: 105, yaw: 0 },
-            { name: "서부 도심 EV 충전소", x: -196.2, z: -105, yaw: Math.PI },
-            { name: "북부 관문 급속충전소", x: 96.2, z: -420, yaw: 0 },
-            { name: "남부 순환 EV 충전소", x: -96.2, z: 420, yaw: Math.PI },
+            { name: "동부 차고지 급속충전소", x: 197.5, z: 105, yaw: 0 },
+            { name: "서부 도심 EV 충전소", x: -197.5, z: -105, yaw: Math.PI },
+            { name: "북부 관문 급속충전소", x: 96.5, z: -420, yaw: 0 },
+            { name: "남부 순환 EV 충전소", x: -96.5, z: 420, yaw: Math.PI },
             { name: "고속도로 휴게소 초급속충전소", x: -34, z: -1686, yaw: Math.PI / 2 }
         ];
         const chargerBeacons = [];
@@ -814,7 +952,7 @@
         let totalFreeDistance = 0;
         let guideGroup;
         const guideArrows = [];
-        const MAX_GUIDE_ARROWS = 360;
+        const MAX_GUIDE_ARROWS = 420;
         let currentGuidePath = [];
 
         const aiVehicles = [];
@@ -840,7 +978,7 @@
             { id: 'night', label: '밤', icon: '🌙', hour: 22.5, sky: 0x060b19, fog: 0x0b132b, fogDensity: 0.0019, hemiSky: 0x1e293b, hemiGround: 0x090d16, hemiInt: 0.34, dirColor: 0x93c5fd, dirInt: 0.25, nightFactor: 1.0 }
         ];
         let timePresetIndex = 0;
-        let simTimeHours = 13.0; // 24시간 기준 연속 시간
+        let simTimeHours = 13.0;
 
         const WEATHER_PRESETS = [
             { id: 'clear', label: '맑음', icon: '🌤️' },
@@ -860,9 +998,9 @@
         let fallback2DCtx = null;
 
         // 1인칭 & 3인칭 공용 마우스 자유 시점 상태
-        let camYawOffset = 0;       // 좌우 회전각 (라디안)
-        let camPitchOffset = 0;     // 상하 회전각 (라디안)
-        let camZoomDistance = 0;    // 3인칭 줌 거리 보정
+        let camYawOffset = 0;
+        let camPitchOffset = 0;
+        let camZoomDistance = 0;
         let isDraggingLook = false;
         let lastPointerX = 0;
         let lastPointerY = 0;
@@ -884,6 +1022,7 @@
 
         const SoundFX = {
             ctx: null,
+            muted: false,
             motorOsc: null,
             motorGain: null,
             sirenOsc: null,
@@ -910,8 +1049,37 @@
                 this.motorGain.connect(this.ctx.destination);
                 this.motorOsc.start();
             },
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.muted) {
+                    if (this.ctx && this.motorGain) {
+                        this.motorGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+                    }
+                    this.stopSiren();
+                } else {
+                    this.init();
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                }
+                const btn = document.getElementById('btn-sound-toggle');
+                const iconEl = document.getElementById('hud-sound-icon');
+                const textEl = document.getElementById('hud-sound-text');
+                if (iconEl) iconEl.textContent = this.muted ? '🔇' : '🔊';
+                if (textEl) textEl.textContent = this.muted ? '소리: OFF (M)' : '소리: ON (M)';
+                if (btn) {
+                    btn.className = this.muted
+                        ? 'glass-panel control-btn rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-400 cursor-pointer'
+                        : 'glass-panel control-btn rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-300 cursor-pointer';
+                }
+                showToast(this.muted ? "게임 소리를 껐습니다 (음소거)." : "게임 소리를 켰습니다.", this.muted ? "🔇" : "🔊");
+            },
             updateMotor(speedMps, isCharging) {
                 if (!this.ctx || !this.motorOsc) return;
+                if (this.muted) {
+                    this.motorGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+                    return;
+                }
                 if (this.ctx.state === 'suspended') this.ctx.resume();
                 const absSpeed = Math.abs(speedMps);
                 if (isCharging) {
@@ -925,6 +1093,7 @@
                 this.motorGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.08);
             },
             playHorn() {
+                if (this.muted) return;
                 this.init();
                 if (!this.ctx) return;
                 const now = this.ctx.currentTime;
@@ -942,6 +1111,7 @@
                 });
             },
             playDoor() {
+                if (this.muted) return;
                 this.init();
                 if (!this.ctx) return;
                 const now = this.ctx.currentTime;
@@ -958,6 +1128,7 @@
                 osc.stop(now + 0.4);
             },
             playCardBeep() {
+                if (this.muted) return;
                 this.init();
                 if (!this.ctx) return;
                 const now = this.ctx.currentTime;
@@ -974,6 +1145,7 @@
                 osc.stop(now + 0.24);
             },
             playCrash() {
+                if (this.muted) return;
                 this.init();
                 if (!this.ctx) return;
                 const now = this.ctx.currentTime;
@@ -990,6 +1162,7 @@
                 osc.stop(now + 0.36);
             },
             startSiren() {
+                if (this.muted) return;
                 this.init();
                 if (!this.ctx || this.sirenOsc) return;
                 if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -1030,46 +1203,176 @@
         };
 
         // ==========================================
-        // 3. 프로시저럴 텍스처 생성기 (버스 안팎 글씨 제거)
+        // 3. 프로시저럴 텍스처 생성기 (2·4·6차선 + 버스전용차로 + 테이퍼 연결부)
         // ==========================================
-        function createRoadTexture(isVertical) {
+        const roadTexCache = {};
+
+        function createMultiLaneRoadTexture(isVertical, lanes, hasBusLane) {
+            const key = `${isVertical ? 'V' : 'H'}_${lanes}_${hasBusLane ? 'B' : 'N'}`;
+            if (roadTexCache[key]) return roadTexCache[key];
+
             const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 256;
+            canvas.width = 512;
+            canvas.height = 512;
             const ctx = canvas.getContext('2d');
 
+            // 아스팔트 바탕
             ctx.fillStyle = '#272c35';
-            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillRect(0, 0, 512, 512);
 
-            ctx.fillStyle = '#94a3b8';
+            const shoulderPx = 18;
+            const usable = 512 - shoulderPx * 2;
+            const lanesPerDir = lanes / 2;
+            const laneW = usable / lanes;
+
             if (isVertical) {
-                ctx.fillRect(0, 0, 14, 256);
-                ctx.fillRect(242, 0, 14, 256);
+                // 버스 전용차로 (양방향 최외곽 우측 차로 파란색 도색)
+                if (hasBusLane && lanes >= 4) {
+                    ctx.fillStyle = '#1d4ed8';
+                    // 좌측(남행) 우측끝 차로: [shoulderPx, shoulderPx + laneW]
+                    ctx.fillRect(shoulderPx, 0, laneW, 512);
+                    // 우측(북행) 우측끝 차로: [512 - shoulderPx - laneW, 512 - shoulderPx]
+                    ctx.fillRect(512 - shoulderPx - laneW, 0, laneW, 512);
+
+                    // 버스전용차로 바닥 흰색 방향 화살표 / 다이아몬드 표식
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+                    ctx.lineWidth = 4;
+                    [shoulderPx + laneW * 0.5, 512 - shoulderPx - laneW * 0.5].forEach(cx => {
+                        ctx.beginPath();
+                        ctx.moveTo(cx, 190);
+                        ctx.lineTo(cx - 12, 256);
+                        ctx.lineTo(cx, 322);
+                        ctx.lineTo(cx + 12, 256);
+                        ctx.closePath();
+                        ctx.stroke();
+                    });
+                }
+
+                // 좌우 갓길 연석선
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(0, 0, shoulderPx, 512);
+                ctx.fillRect(512 - shoulderPx, 0, shoulderPx, 512);
+
+                // 복선 황색 중앙선
                 ctx.fillStyle = '#facc15';
-                ctx.fillRect(123, 0, 4, 256);
-                ctx.fillRect(129, 0, 4, 256);
-                ctx.fillStyle = '#e2e8f0';
-                for (let y = 10; y < 256; y += 44) {
-                    ctx.fillRect(66, y, 4, 24);
-                    ctx.fillRect(186, y, 4, 24);
+                ctx.fillRect(256 - 6, 0, 4, 512);
+                ctx.fillRect(256 + 2, 0, 4, 512);
+
+                // 차선 구분선 (점선 또는 버스전용차로 복선)
+                for (let i = 1; i < lanesPerDir; i++) {
+                    const leftLineX = shoulderPx + i * laneW;
+                    const rightLineX = 512 - shoulderPx - i * laneW;
+                    const isBusDivider = hasBusLane && (i === 1);
+
+                    ctx.fillStyle = isBusDivider ? '#60a5fa' : '#e2e8f0';
+                    for (let y = 16; y < 512; y += 64) {
+                        ctx.fillRect(leftLineX - 2, y, 4, 34);
+                        ctx.fillRect(rightLineX - 2, y, 4, 34);
+                    }
                 }
             } else {
-                ctx.fillRect(0, 0, 256, 14);
-                ctx.fillRect(0, 242, 256, 14);
+                // 가로 방향 도로 (90도 회전 패턴)
+                if (hasBusLane && lanes >= 4) {
+                    ctx.fillStyle = '#1d4ed8';
+                    ctx.fillRect(0, shoulderPx, 512, laneW);
+                    ctx.fillRect(0, 512 - shoulderPx - laneW, 512, laneW);
+
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+                    ctx.lineWidth = 4;
+                    [shoulderPx + laneW * 0.5, 512 - shoulderPx - laneW * 0.5].forEach(cy => {
+                        ctx.beginPath();
+                        ctx.moveTo(190, cy);
+                        ctx.lineTo(256, cy - 12);
+                        ctx.lineTo(322, cy);
+                        ctx.lineTo(256, cy + 12);
+                        ctx.closePath();
+                        ctx.stroke();
+                    });
+                }
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(0, 0, 512, shoulderPx);
+                ctx.fillRect(0, 512 - shoulderPx, 512, shoulderPx);
+
                 ctx.fillStyle = '#facc15';
-                ctx.fillRect(0, 123, 256, 4);
-                ctx.fillRect(0, 129, 256, 4);
-                ctx.fillStyle = '#e2e8f0';
-                for (let x = 10; x < 256; x += 44) {
-                    ctx.fillRect(x, 66, 24, 4);
-                    ctx.fillRect(x, 186, 24, 4);
+                ctx.fillRect(0, 256 - 6, 512, 4);
+                ctx.fillRect(0, 256 + 2, 512, 4);
+
+                for (let i = 1; i < lanesPerDir; i++) {
+                    const topLineY = shoulderPx + i * laneW;
+                    const botLineY = 512 - shoulderPx - i * laneW;
+                    const isBusDivider = hasBusLane && (i === 1);
+
+                    ctx.fillStyle = isBusDivider ? '#60a5fa' : '#e2e8f0';
+                    for (let x = 16; x < 512; x += 64) {
+                        ctx.fillRect(x, topLineY - 2, 34, 4);
+                        ctx.fillRect(x, botLineY - 2, 34, 4);
+                    }
                 }
             }
 
             const tex = new THREE.CanvasTexture(canvas);
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
+            roadTexCache[key] = tex;
             return tex;
+        }
+
+        // 차선 수가 달라지는 구간을 부드럽게 연결하는 사다리꼴 테이퍼 도로 메쉬 생성
+        function createSmoothRoadTaperMesh(widthAtZero, widthAtLen, taperLength, isVertical) {
+            const halfW0 = widthAtZero / 2;
+            const halfW1 = widthAtLen / 2;
+            const L = taperLength;
+
+            const geo = new THREE.BufferGeometry();
+            const vertices = new Float32Array([
+                -halfW0, 0, 0,
+                 halfW0, 0, 0,
+                -halfW1, 0, L,
+                 halfW1, 0, L
+            ]);
+            const uvs = new Float32Array([
+                0, 0,
+                1, 0,
+                0, 1,
+                1, 1
+            ]);
+            geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            geo.setIndex([0, 2, 1, 1, 2, 3]);
+            geo.computeVertexNormals();
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#272c35';
+            ctx.fillRect(0, 0, 256, 256);
+
+            // 테이퍼 가장자리 백색 유도선
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(0, 0, 12, 256);
+            ctx.fillRect(244, 0, 12, 256);
+
+            // 중앙 황색 복선
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(124, 0, 3, 256);
+            ctx.fillRect(129, 0, 3, 256);
+
+            // 합류/분류 점선 가이드
+            ctx.fillStyle = '#e2e8f0';
+            for (let y = 14; y < 256; y += 44) {
+                ctx.fillRect(66, y, 4, 24);
+                ctx.fillRect(186, y, 4, 24);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide });
+            const mesh = new THREE.Mesh(geo, mat);
+            if (!isVertical) {
+                mesh.rotation.y = Math.PI / 2;
+            }
+            return mesh;
         }
 
         function createHighwayRoadTexture() {
@@ -1168,18 +1471,15 @@
             return tex;
         }
 
-        // 버스 외부 차체 텍스처: 글씨 전혀 없이 깔끔한 유선형 투톤 & 스트라이프 패턴만 적용
         function createBusLiveryTexture(spec) {
             const canvas = document.createElement('canvas');
             canvas.width = 1024;
             canvas.height = 256;
             const ctx = canvas.getContext('2d');
 
-            // 상부 메인 바디
             ctx.fillStyle = spec.bodyColor;
             ctx.fillRect(0, 0, 1024, 256);
 
-            // 하부 유선형 포인트 컬러 스커트
             ctx.fillStyle = spec.accentColor;
             ctx.beginPath();
             ctx.moveTo(0, 148);
@@ -1189,18 +1489,15 @@
             ctx.closePath();
             ctx.fill();
 
-            // 중앙 메탈릭/컬러 악센트 라인
             ctx.fillStyle = spec.stripeColor;
             ctx.fillRect(0, 122, 1024, 10);
 
-            // 상단 깔끔한 블랙 트림 바 (글씨 없음)
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(0, 0, 1024, 22);
 
             return new THREE.CanvasTexture(canvas);
         }
 
-        // 버스 전면 상단 바이저 패널: 글씨 없이 깔끔한 다크 글래스 + LED 라이트 바
         function createFrontVisorTexture(route) {
             const canvas = document.createElement('canvas');
             canvas.width = 512;
@@ -1221,7 +1518,6 @@
             return new THREE.CanvasTexture(canvas);
         }
 
-        // 버스 실내 계기판: 글씨 없이 순수 그래픽 바(속도/배터리/상태 인디케이터)로 깔끔하게 표시
         function updateDashScreen() {
             if (!dashScreenCtx) return;
             const ctx = dashScreenCtx;
@@ -1233,7 +1529,6 @@
             ctx.lineWidth = 3;
             ctx.strokeRect(4, 4, 248, 120);
 
-            // 좌측 속도 그래픽 게이지 바 (글씨 없음)
             const kmh = Math.abs(busState.speed) * 3.6;
             const speedRatio = Math.min(1, kmh / 160);
             ctx.fillStyle = '#1e293b';
@@ -1241,27 +1536,21 @@
             ctx.fillStyle = kmh >= 120 ? '#fb7185' : '#38bdf8';
             ctx.fillRect(18, 22, 104 * speedRatio, 26);
 
-            // 속도 눈금 세그먼트
             ctx.fillStyle = '#020617';
             for (let sx = 34; sx < 120; sx += 16) {
                 ctx.fillRect(sx, 22, 2, 26);
             }
 
-            // 우측 배터리 그래픽 게이지 바 (글씨 없음)
             const batRatio = Math.max(0, Math.min(1, busState.battery / 100));
             ctx.fillStyle = '#1e293b';
             ctx.fillRect(142, 22, 96, 26);
             ctx.fillStyle = busState.battery <= 20 ? '#ef4444' : '#10b981';
             ctx.fillRect(142, 22, 96 * batRatio, 26);
 
-            // 하단 상태 인디케이터 램프 3개 (충전 / 개문 / 오토)
-            // 1. 충전 램프
             ctx.fillStyle = busState.isCharging ? '#10b981' : '#1e293b';
             ctx.fillRect(18, 72, 66, 28);
-            // 2. 개문 경고 램프
             ctx.fillStyle = busState.doorOpen ? '#f59e0b' : '#1e293b';
             ctx.fillRect(95, 72, 66, 28);
-            // 3. 오토 주행 램프
             ctx.fillStyle = busState.autoMode !== 'off' ? '#38bdf8' : '#1e293b';
             ctx.fillRect(172, 72, 66, 28);
 
@@ -1269,7 +1558,7 @@
         }
 
         // ==========================================
-        // 4. 3D 도심, 고속도로, 충전소, 날씨, 버스 모델 구축
+        // 4. 3D 도심, 다차선 연결부, 고속도로, 충전소, 버스 모델 구축
         // ==========================================
         function getSafeViewportSize() {
             const w = window.innerWidth || document.documentElement.clientWidth || 1280;
@@ -1382,11 +1671,9 @@
                 const vPole = new THREE.Mesh(vertPoleGeo, poleMat);
                 vPole.position.set(0, 3.1, 0);
 
-                // 가로 팔이 차선 위(+Z 로컬 방향)로 뻗어나감
                 const arm = new THREE.Mesh(armGeo, poleMat);
                 arm.position.set(0, 5.95, 2.5);
 
-                // 신호등 본체 (전면은 -X 방향을 바라보도록 배치)
                 const box = new THREE.Mesh(boxGeo, housingMat);
                 box.position.set(0, 5.75, 4.1);
 
@@ -1405,8 +1692,6 @@
                 return asm;
             }
 
-            const cornerOffset = ROAD_WIDTH / 2 + 1.0; // 9.0m
-
             for (let gx = -halfGrid; gx <= halfGrid; gx++) {
                 for (let gz = -halfGrid; gz <= halfGrid; gz++) {
                     const ix = gx * BLOCK_SPACING;
@@ -1414,24 +1699,24 @@
                     const groupKey = (Math.abs(gx + gz) % 2) === 1 ? 'odd' : 'even';
                     const mats = signalLampMaterials[groupKey];
 
-                    // 1. 북동쪽 코너 (ix + 9, iz - 9): -X 방향으로 뻗고 +Z(북진 차량)를 바라봄
+                    const dims = getIntersectionDimensions(gx, gz);
+                    const offX = dims.vWidth / 2 + 1.0;
+                    const offZ = dims.hWidth / 2 + 1.0;
+
                     const neSig = createSignalAssembly(mats, true);
-                    neSig.position.set(ix + cornerOffset, 0, iz - cornerOffset);
+                    neSig.position.set(ix + offX, 0, iz - offZ);
                     neSig.rotation.y = -Math.PI / 2;
 
-                    // 2. 남서쪽 코너 (ix - 9, iz + 9): +X 방향으로 뻗고 -Z(남진 차량)를 바라봄
                     const swSig = createSignalAssembly(mats, true);
-                    swSig.position.set(ix - cornerOffset, 0, iz + cornerOffset);
+                    swSig.position.set(ix - offX, 0, iz + offZ);
                     swSig.rotation.y = Math.PI / 2;
 
-                    // 3. 남동쪽 코너 (ix + 9, iz + 9): -Z 방향으로 뻗고 -X(동진 차량)를 바라봄
                     const seSig = createSignalAssembly(mats, false);
-                    seSig.position.set(ix + cornerOffset, 0, iz + cornerOffset);
+                    seSig.position.set(ix + offX, 0, iz + offZ);
                     seSig.rotation.y = Math.PI;
 
-                    // 4. 북서쪽 코너 (ix - 9, iz - 9): +Z 방향으로 뻗고 +X(서진 차량)를 바라봄
                     const nwSig = createSignalAssembly(mats, false);
-                    nwSig.position.set(ix - cornerOffset, 0, iz - cornerOffset);
+                    nwSig.position.set(ix - offX, 0, iz - offZ);
                     nwSig.rotation.y = 0;
 
                     scene.add(neSig, swSig, seSig, nwSig);
@@ -1480,24 +1765,26 @@
 
             if (isEW) {
                 const curIx = gx * BLOCK_SPACING;
-                if (fwdX > 0 && busState.x > curIx + 7.5) targetGx = Math.min(5, gx + 1);
-                if (fwdX < 0 && busState.x < curIx - 7.5) targetGx = Math.max(-5, gx - 1);
+                if (fwdX > 0 && busState.x > curIx + 11.5) targetGx = Math.min(5, gx + 1);
+                if (fwdX < 0 && busState.x < curIx - 11.5) targetGx = Math.max(-5, gx - 1);
             } else {
                 const curIz = gz * BLOCK_SPACING;
-                if (fwdZ > 0 && busState.z > curIz + 7.5) targetGz = Math.min(5, gz + 1);
-                if (fwdZ < 0 && busState.z < curIz - 7.5) targetGz = Math.max(-5, gz - 1);
+                if (fwdZ > 0 && busState.z > curIz + 11.5) targetGz = Math.min(5, gz + 1);
+                if (fwdZ < 0 && busState.z < curIz - 11.5) targetGz = Math.max(-5, gz - 1);
             }
 
             const ix = targetGx * BLOCK_SPACING;
             const iz = targetGz * BLOCK_SPACING;
+            const dims = getIntersectionDimensions(targetGx, targetGz);
             const distAlong = isEW ? (ix - busState.x) * Math.sign(fwdX) : (iz - busState.z) * Math.sign(fwdZ);
             const lateralOff = isEW ? Math.abs(busState.z - iz) : Math.abs(busState.x - ix);
 
-            if (lateralOff > 12 || distAlong < -6 || distAlong > 65) return null;
+            if (lateralOff > 15 || distAlong < -8 || distAlong > 65) return null;
 
             const sigObj = getIntersectionSignal(targetGx, targetGz);
             const state = isEW ? sigObj.ew : sigObj.ns;
-            return { gx: targetGx, gz: targetGz, ix, iz, distToCenter: distAlong, state, axis: isEW ? 'ew' : 'ns' };
+            const stopHalfSpan = isEW ? (dims.vWidth / 2) : (dims.hWidth / 2);
+            return { gx: targetGx, gz: targetGz, ix, iz, distToCenter: distAlong, stopHalfSpan, state, axis: isEW ? 'ew' : 'ns' };
         }
 
         function updateTrafficSignalHUD() {
@@ -1524,7 +1811,7 @@
                 return;
             }
 
-            const stopLineDist = Math.max(0, Math.round(upcoming.distToCenter - 10));
+            const stopLineDist = Math.max(0, Math.round(upcoming.distToCenter - (upcoming.stopHalfSpan + 2.0)));
             if (distEl) distEl.textContent = stopLineDist > 0 ? `정지선 ${stopLineDist}m` : '교차로 진입';
 
             resetLamps();
@@ -1555,45 +1842,115 @@
             scene.add(ground);
 
             const halfGrid = CITY_GRID_SIZE / 2;
-            const totalRoadLen = CITY_GRID_SIZE * BLOCK_SPACING + ROAD_WIDTH;
+            const TAPER_LEN = 22.0;
 
-            const vRoadTex = createRoadTexture(true);
-            vRoadTex.repeat.set(1, totalRoadLen / 20);
-            const hRoadTex = createRoadTexture(false);
-            hRoadTex.repeat.set(totalRoadLen / 20, 1);
-            const interTex = createIntersectionTexture();
-
+            // 1) 남북 방향 세로 도로 구간별 (2·4·6차선 + 버스전용차로 + 부드러운 차선 테이퍼 연결)
             for (let gx = -halfGrid; gx <= halfGrid; gx++) {
                 const roadX = gx * BLOCK_SPACING;
-                const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, totalRoadLen);
-                const roadMat = new THREE.MeshStandardMaterial({ map: vRoadTex, roughness: 0.85 });
-                const roadMesh = new THREE.Mesh(roadGeo, roadMat);
-                roadMesh.rotation.x = -Math.PI / 2;
-                roadMesh.position.set(roadX, 0.02, 0);
-                scene.add(roadMesh);
+                for (let segIdx = -halfGrid; segIdx < halfGrid; segIdx++) {
+                    const cfg = getSegmentRoadConfig(true, gx, segIdx);
+                    const startZ = segIdx * BLOCK_SPACING;
+                    const endZ = (segIdx + 1) * BLOCK_SPACING;
+
+                    const northDims = getIntersectionDimensions(gx, segIdx);
+                    const southDims = getIntersectionDimensions(gx, segIdx + 1);
+                    const northInterHalfH = northDims.hWidth / 2;
+                    const southInterHalfH = southDims.hWidth / 2;
+
+                    const bodyStartZ = startZ + northInterHalfH + (northDims.vWidth !== cfg.width ? TAPER_LEN : 0);
+                    const bodyEndZ = endZ - southInterHalfH - (southDims.vWidth !== cfg.width ? TAPER_LEN : 0);
+                    const segLen = Math.max(4, bodyEndZ - bodyStartZ);
+
+                    const baseTex = createMultiLaneRoadTexture(true, cfg.lanes, cfg.hasBusLane);
+                    const segTex = baseTex.clone();
+                    segTex.needsUpdate = true;
+                    segTex.repeat.set(1, segLen / 24);
+
+                    const roadMesh = new THREE.Mesh(
+                        new THREE.PlaneGeometry(cfg.width, segLen),
+                        new THREE.MeshStandardMaterial({ map: segTex, roughness: 0.85 })
+                    );
+                    roadMesh.rotation.x = -Math.PI / 2;
+                    roadMesh.position.set(roadX, 0.022, (bodyStartZ + bodyEndZ) / 2);
+                    scene.add(roadMesh);
+
+                    // 북측 교차로 차선 증감 부드러운 테이퍼 연결부
+                    if (northDims.vWidth !== cfg.width) {
+                        const taperN = createSmoothRoadTaperMesh(northDims.vWidth, cfg.width, TAPER_LEN, true);
+                        taperN.position.set(roadX, 0.023, startZ + northInterHalfH);
+                        scene.add(taperN);
+                    }
+                    // 남측 교차로 차선 증감 부드러운 테이퍼 연결부
+                    if (southDims.vWidth !== cfg.width) {
+                        const taperS = createSmoothRoadTaperMesh(cfg.width, southDims.vWidth, TAPER_LEN, true);
+                        taperS.position.set(roadX, 0.023, endZ - southInterHalfH - TAPER_LEN);
+                        scene.add(taperS);
+                    }
+                }
             }
 
+            // 2) 동서 방향 가로 도로 구간별 (2·4·6차선 + 버스전용차로 + 부드러운 차선 테이퍼 연결)
             for (let gz = -halfGrid; gz <= halfGrid; gz++) {
                 const roadZ = gz * BLOCK_SPACING;
-                const roadGeo = new THREE.PlaneGeometry(totalRoadLen, ROAD_WIDTH);
-                const roadMat = new THREE.MeshStandardMaterial({ map: hRoadTex, roughness: 0.85 });
-                const roadMesh = new THREE.Mesh(roadGeo, roadMat);
-                roadMesh.rotation.x = -Math.PI / 2;
-                roadMesh.position.set(0, 0.025, roadZ);
-                scene.add(roadMesh);
+                for (let segIdx = -halfGrid; segIdx < halfGrid; segIdx++) {
+                    const cfg = getSegmentRoadConfig(false, gz, segIdx);
+                    const startX = segIdx * BLOCK_SPACING;
+                    const endX = (segIdx + 1) * BLOCK_SPACING;
+
+                    const westDims = getIntersectionDimensions(segIdx, gz);
+                    const eastDims = getIntersectionDimensions(segIdx + 1, gz);
+                    const westInterHalfW = westDims.vWidth / 2;
+                    const eastInterHalfW = eastDims.vWidth / 2;
+
+                    const bodyStartX = startX + westInterHalfW + (westDims.hWidth !== cfg.width ? TAPER_LEN : 0);
+                    const bodyEndX = endX - eastInterHalfW - (eastDims.hWidth !== cfg.width ? TAPER_LEN : 0);
+                    const segLen = Math.max(4, bodyEndX - bodyStartX);
+
+                    const baseTex = createMultiLaneRoadTexture(false, cfg.lanes, cfg.hasBusLane);
+                    const segTex = baseTex.clone();
+                    segTex.needsUpdate = true;
+                    segTex.repeat.set(segLen / 24, 1);
+
+                    const roadMesh = new THREE.Mesh(
+                        new THREE.PlaneGeometry(segLen, cfg.width),
+                        new THREE.MeshStandardMaterial({ map: segTex, roughness: 0.85 })
+                    );
+                    roadMesh.rotation.x = -Math.PI / 2;
+                    roadMesh.position.set((bodyStartX + bodyEndX) / 2, 0.025, roadZ);
+                    scene.add(roadMesh);
+
+                    // 서측 교차로 차선 증감 부드러운 테이퍼 연결부
+                    if (westDims.hWidth !== cfg.width) {
+                        const taperW = createSmoothRoadTaperMesh(westDims.hWidth, cfg.width, TAPER_LEN, false);
+                        taperW.position.set(startX + westInterHalfW, 0.026, roadZ);
+                        scene.add(taperW);
+                    }
+                    // 동측 교차로 차선 증감 부드러운 테이퍼 연결부
+                    if (eastDims.hWidth !== cfg.width) {
+                        const taperE = createSmoothRoadTaperMesh(cfg.width, eastDims.hWidth, TAPER_LEN, false);
+                        taperE.position.set(endX - eastInterHalfW - TAPER_LEN, 0.026, roadZ);
+                        scene.add(taperE);
+                    }
+                }
             }
 
-            const interGeo = new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_WIDTH);
+            // 3) 교차로 패치 (접속하는 남북/동서 도로의 최대 폭에 맞춰 정확히 연결)
+            const interTex = createIntersectionTexture();
             const interMat = new THREE.MeshStandardMaterial({ map: interTex, roughness: 0.85 });
             for (let gx = -halfGrid; gx <= halfGrid; gx++) {
                 for (let gz = -halfGrid; gz <= halfGrid; gz++) {
-                    const interMesh = new THREE.Mesh(interGeo, interMat);
+                    const dims = getIntersectionDimensions(gx, gz);
+                    const interMesh = new THREE.Mesh(
+                        new THREE.PlaneGeometry(dims.vWidth, dims.hWidth),
+                        interMat
+                    );
                     interMesh.rotation.x = -Math.PI / 2;
                     interMesh.position.set(gx * BLOCK_SPACING, 0.03, gz * BLOCK_SPACING);
                     scene.add(interMesh);
                 }
             }
 
+            // 4) 도심 빌딩 & 공원 배치 (최대 24m 도로 및 인도 정류장 쉘터와 절대 겹치지 않도록 20m 여백 확보)
             const palettes = [
                 { base: '#1e293b', win: '#bae6fd' },
                 { base: '#334155', win: '#fef08a' },
@@ -1602,7 +1959,7 @@
             ];
             const buildingTextures = palettes.map(p => createBuildingTexture(p.base, p.win));
 
-            const blockInnerSize = BLOCK_SPACING - ROAD_WIDTH - 4;
+            const blockInnerSize = BLOCK_SPACING - 28;
             const trunkGeo = new THREE.CylinderGeometry(0.32, 0.42, 3.2, 8);
             const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033 });
             const leavesGeo = new THREE.DodecahedronGeometry(2.2, 1);
@@ -1637,13 +1994,13 @@
                     const distFromCore = Math.hypot(bx + 0.5, bz + 0.5);
                     const coreBonus = Math.max(0, (5.5 - distFromCore) * 9.0);
                     const subOffsets = [
-                        [-19, -19], [19, -19],
-                        [-19, 19],  [19, 19]
+                        [-18.5, -18.5], [18.5, -18.5],
+                        [-18.5, 18.5],  [18.5, 18.5]
                     ];
 
                     subOffsets.forEach(([ox, oz], idx) => {
-                        const w = 26 + ((Math.abs(bx * 7 + bz * 3 + idx) % 4) * 1.5);
-                        const d = 26 + ((Math.abs(bx * 5 + bz * 11 + idx) % 4) * 1.5);
+                        const w = 23 + ((Math.abs(bx * 7 + bz * 3 + idx) % 4) * 1.4);
+                        const d = 23 + ((Math.abs(bx * 5 + bz * 11 + idx) % 4) * 1.4);
                         const h = 24 + coreBonus + ((Math.abs(bx * 13 + bz * 17 + idx * 5) % 8) * 9.0);
 
                         const tex = buildingTextures[(Math.abs(bx + bz + idx)) % buildingTextures.length];
@@ -1687,75 +2044,44 @@
                 }
             }
 
-            // 정류장 승강장 쉘터 배치: 도로 위(ROAD_WIDTH/2 = 8m 이내, HIGHWAY_WIDTH/2 = 11m 이내)를 절대 침범하지 않고
-            // 반드시 인도 연석 바깥(±9.8m / 고속도로 ±13.2m / 회차광장 건물 앞)에 도로 방향을 바라보게 정확히 배치!
+            // 5) 정류장 승강장 쉘터 배치: 각 도로의 실제 폭(11m/16m/24m) 바깥 인도 위에 전용 보도 플랫폼과 함께 정확히 설치
             const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
             const signBoardMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
             const shelterGlassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45 });
+            const curbPlatformMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
             const placedStopKeys = new Set();
 
             Object.values(ROUTES).forEach(rt => {
                 rt.stops.forEach(stop => {
-                    const key = `${stop.x.toFixed(1)}_${stop.z.toFixed(1)}`;
+                    const key = `${stop.shelterX.toFixed(1)}_${stop.shelterZ.toFixed(1)}`;
                     if (placedStopKeys.has(key)) return;
                     placedStopKeys.add(key);
 
                     const shelterGroup = new THREE.Group();
-                    // 로컬 좌표계 기준: -X 방향이 도로 쪽 정면, +X 방향이 인도 뒤쪽 등받이
+                    // 인도 연석 플랫폼 (차도보다 살짝 높게 raised sidewalk)
+                    const curbPad = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 8.2), curbPlatformMat);
+                    curbPad.position.set(0.35, 0.11, 0);
+
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.6, 8), poleMat);
-                    pole.position.set(-0.4, 1.8, -2.1);
+                    pole.position.set(-0.4, 1.9, -2.4);
                     const board = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.85), signBoardMat);
-                    board.position.set(-0.4, 3.1, -2.1);
+                    board.position.set(-0.4, 3.2, -2.4);
 
-                    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 3.6), poleMat);
-                    canopy.position.set(0.25, 2.85, 0.1);
-                    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 3.2), shelterGlassMat);
-                    backGlass.position.set(0.95, 1.4, 0.1);
+                    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 3.8), poleMat);
+                    canopy.position.set(0.25, 2.95, 0.1);
+                    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 3.4), shelterGlassMat);
+                    backGlass.position.set(0.95, 1.5, 0.1);
 
-                    shelterGroup.add(pole, board, canopy, backGlass);
-
-                    // side 속성에 따라 도로 바깥 보도 위 정확한 좌표와 회전각 결정
-                    let sx = stop.x;
-                    let sz = stop.z;
-                    let syaw = 0;
-
-                    if (stop.side === 'east') {
-                        // 도로 중심선 + 9.8m (도로 경계 8.0m 바깥 인도 위)
-                        const roadCenterX = Math.round(stop.x / BLOCK_SPACING) * BLOCK_SPACING;
-                        sx = roadCenterX + 9.8;
-                        syaw = 0; // -X(도로)를 바라봄
-                    } else if (stop.side === 'west') {
-                        const roadCenterX = Math.round(stop.x / BLOCK_SPACING) * BLOCK_SPACING;
-                        sx = roadCenterX - 9.8;
-                        syaw = Math.PI; // +X(도로)를 바라봄
-                    } else if (stop.side === 'north') {
-                        const roadCenterZ = Math.round(stop.z / BLOCK_SPACING) * BLOCK_SPACING;
-                        sz = roadCenterZ - 9.8;
-                        syaw = Math.PI / 2; // +Z(도로)를 바라봄
-                    } else if (stop.side === 'south') {
-                        const roadCenterZ = Math.round(stop.z / BLOCK_SPACING) * BLOCK_SPACING;
-                        sz = roadCenterZ + 9.8;
-                        syaw = -Math.PI / 2; // -Z(도로)를 바라봄
-                    } else if (stop.side === 'hw_east') {
-                        // 고속도로 폭 22m (경계 11.0m) 바깥 전용 쉼터 부지 (+13.2m)
-                        sx = 13.2;
-                        syaw = 0;
-                    } else if (stop.side === 'plaza_north') {
-                        // 종점 회차광장 북쪽 휴게소 건물 앞 보도
-                        sx = -18;
-                        sz = -1693.5;
-                        syaw = Math.PI / 2;
-                    }
-
-                    shelterGroup.position.set(sx, 0, sz);
-                    shelterGroup.rotation.y = syaw;
+                    shelterGroup.add(curbPad, pole, board, canopy, backGlass);
+                    shelterGroup.position.set(stop.shelterX, 0, stop.shelterZ);
+                    shelterGroup.rotation.y = stop.shelterYaw;
                     scene.add(shelterGroup);
                 });
             });
         }
 
         function buildHighwayEnvironment() {
-            const highwayStartZ = -((CITY_GRID_SIZE / 2) * BLOCK_SPACING + ROAD_WIDTH / 2);
+            const highwayStartZ = -((CITY_GRID_SIZE / 2) * BLOCK_SPACING + 8);
             const highwayLen = Math.abs(HIGHWAY_END_Z - highwayStartZ);
             const highwayCenterZ = (highwayStartZ + HIGHWAY_END_Z) / 2;
 
@@ -1775,9 +2101,9 @@
             hwRoad.position.set(0, 0.03, highwayCenterZ);
             scene.add(hwRoad);
 
-            // 고속도로 제1휴게소 정차 베이 보도 패드 (x = 13.2, z = -960 주변)
-            const hwBayMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
-            const hwBayPad = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 28), hwBayMat);
+            // 고속도로 제1휴게소 전용 감속·정차 베이 (x = +11.0 ~ +17.5m, 본선 외곽 독립 공간)
+            const hwBayMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+            const hwBayPad = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 48), hwBayMat);
             hwBayPad.rotation.x = -Math.PI / 2;
             hwBayPad.position.set(14.5, 0.032, -960);
             scene.add(hwBayPad);
@@ -1814,12 +2140,25 @@
 
             const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, highwayLen), railMat);
             leftRail.position.set(-HIGHWAY_WIDTH / 2 - 0.6, 0.55, highwayCenterZ);
-            const rightRail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, highwayLen), railMat);
-            rightRail.position.set(HIGHWAY_WIDTH / 2 + 0.6, 0.55, highwayCenterZ);
-            scene.add(leftRail, rightRail);
+
+            // 우측 가드레일은 제1휴게소 진출입 베이(z: -985 ~ -935) 구간만 개방하여 버스가 휴게소 베이로 자연 진입 가능
+            const rightNorthLen = Math.abs(-935 - highwayStartZ);
+            if (rightNorthLen > 4) {
+                const rightRail1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, rightNorthLen), railMat);
+                rightRail1.position.set(HIGHWAY_WIDTH / 2 + 0.6, 0.55, (highwayStartZ - 935) / 2);
+                scene.add(rightRail1);
+            }
+            const rightSouthLen = Math.abs(HIGHWAY_END_Z - (-985));
+            if (rightSouthLen > 4) {
+                const rightRail2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, rightSouthLen), railMat);
+                rightRail2.position.set(HIGHWAY_WIDTH / 2 + 0.6, 0.55, (-985 + HIGHWAY_END_Z) / 2);
+                scene.add(rightRail2);
+            }
+            scene.add(leftRail);
 
             for (let z = -560; z >= -1630; z -= 65) {
                 [-1, 1].forEach(side => {
+                    if (side === 1 && z >= -990 && z <= -930) return;
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 8.5, 8), lampPostMat);
                     pole.position.set(side * (HIGHWAY_WIDTH / 2 + 1.4), 4.25, z);
                     const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.14), lampPostMat);
@@ -1914,7 +2253,6 @@
             const W = 2.54;
             const halfL = L / 2;
 
-            // 글씨 없는 순수 도색 & 바이저 텍스처 사용
             const liveryTex = createBusLiveryTexture(spec);
             const frontVisorTex = createFrontVisorTexture(route);
 
@@ -1932,12 +2270,10 @@
                 opacity: 0.62
             });
 
-            // 하부 섀시 & 휠 아치 스커트
             const chassis = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, 0.46, L - 0.2), bumperMat);
             chassis.position.set(0, 0.56, 0);
             busGroup.add(chassis);
 
-            // 좌/우 메인 차체 패널
             const sidePanelH = H - 0.78;
             const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.14, sidePanelH, L - 0.16), bodyMat);
             leftSide.position.set(-W / 2 + 0.07, 0.78 + sidePanelH / 2, 0);
@@ -1945,7 +2281,6 @@
             rightSide.position.set(W / 2 - 0.07, 0.78 + sidePanelH / 2, 0);
             busGroup.add(leftSide, rightSide);
 
-            // 전면부 입체 범퍼 · 라디에이터 그릴 · 크롬 바 · 마스크
             const frontLowerMask = new THREE.Mesh(new THREE.BoxGeometry(W, 0.92, 0.35), solidBodyMat);
             frontLowerMask.position.set(0, 1.15, -halfL + 0.08);
             const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.42, 0.36), bumperMat);
@@ -1958,7 +2293,6 @@
             frontHeader.position.set(0, H - 0.12, -halfL + 0.08);
             busGroup.add(frontLowerMask, frontBumper, frontGrille, frontChromeBar, frontHeader);
 
-            // 전면 대형 파노라마 윈드실드 + 와이퍼
             const windshield = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.18, 1.48), glassMat);
             windshield.position.set(0, 2.34, -halfL - 0.11);
             windshield.rotation.y = Math.PI;
@@ -1975,7 +2309,6 @@
             rightWiperMesh.rotation.z = 0.22;
             busGroup.add(leftWiperMesh, rightWiperMesh);
 
-            // 전면 상단 LED 라이트 바이저 (글씨 없는 그래픽 바)
             const frontLed = new THREE.Mesh(
                 new THREE.PlaneGeometry(1.95, 0.34),
                 new THREE.MeshBasicMaterial({ map: frontVisorTex })
@@ -1984,7 +2317,6 @@
             frontLed.rotation.y = Math.PI;
             busGroup.add(frontLed);
 
-            // 후면부 마스크 & 후면 유리 & 리어 범퍼
             const rearPanel = new THREE.Mesh(new THREE.BoxGeometry(W, sidePanelH, 0.26), accentMat);
             rearPanel.position.set(0, 0.78 + sidePanelH / 2, halfL - 0.06);
             const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.44, 0.32), bumperMat);
@@ -1993,7 +2325,6 @@
             rearGlass.position.set(0, 2.45, halfL + 0.09);
             busGroup.add(rearPanel, rearBumper, rearGlass);
 
-            // 루프 패널 & 에어컨 포드 & 배터리 팩
             const roof = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.18, L - 0.1), roofMat);
             roof.position.set(0, H + 0.12, 0);
             busGroup.add(roof);
@@ -2017,7 +2348,6 @@
                 busGroup.add(spoiler);
             }
 
-            // 좌우 대형 측면 창문 & 창틀 기둥
             const winH = 1.18;
             const winY = 2.38;
             const leftWin = new THREE.Mesh(new THREE.PlaneGeometry(L - 1.4, winH), glassMat);
@@ -2038,7 +2368,6 @@
                 busGroup.add(pLeft, pRight);
             }
 
-            // 승하차 출입문
             const doorMat = new THREE.MeshStandardMaterial({
                 color: 0x0284c7,
                 transparent: true,
@@ -2057,7 +2386,6 @@
                 rearDoorMesh = null;
             }
 
-            // 대형 버스 뿔 사이드미러
             const mirrorArmMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
             const mirrorGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, metalness: 0.9, roughness: 0.05 });
 
@@ -2077,7 +2405,6 @@
 
             busGroup.add(leftHorn, leftMirrorBox, leftMirrorGlass, rightHorn, rightMirrorBox, rightMirrorGlass);
 
-            // 실내 바닥, 대시보드, 운전대, 글씨 없는 그래픽 계기판
             const floor = new THREE.Mesh(
                 new THREE.BoxGeometry(W - 0.25, 0.12, L - 0.4),
                 new THREE.MeshStandardMaterial({ color: 0x1e293b })
@@ -2121,7 +2448,6 @@
             steeringWheelMesh = steerGroup;
             busGroup.add(steerGroup);
 
-            // 프로젝터 헤드램프 + LED 주간주행등 + 리어 테일램프
             const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
             const drlMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
             const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
@@ -2153,7 +2479,6 @@
             headLightBeamRight.position.set(0.95, 0.9, -halfL - 0.15);
             busGroup.add(headLightBeamLeft, headLightBeamRight);
 
-            // 멀티스포크 알로이 휠 + 대형 버스 타이어
             const tireGeo = new THREE.CylinderGeometry(0.54, 0.54, 0.34, 22);
             tireGeo.rotateZ(Math.PI / 2);
             const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
@@ -2299,19 +2624,16 @@
                 dirLight.intensity = tp.dirInt * (isOvercast ? 0.55 : 1.0);
             }
 
-            // 건물 창문 발광 및 가로등 점등
             const windowGlow = 0.06 + tp.nightFactor * 0.75;
             buildingMaterials.forEach(m => { m.emissiveIntensity = windowGlow; });
 
             const lampColor = tp.nightFactor > 0.3 ? 0xfef08a : 0x64748b;
             streetLampBulbs.forEach(bm => { bm.color.setHex(lampColor); });
 
-            // 버스 전조등 빔 강도 조절
             const beamOpacity = (tp.nightFactor > 0.3 || isOvercast) ? (0.14 + tp.nightFactor * 0.22) : 0.05;
             if (headLightBeamLeft) headLightBeamLeft.material.opacity = beamOpacity;
             if (headLightBeamRight) headLightBeamRight.material.opacity = beamOpacity;
 
-            // 날씨 파티클 스타일 전환
             if (weatherParticles) {
                 if (wp.id === 'clear') {
                     weatherParticles.visible = false;
@@ -2331,7 +2653,6 @@
         }
 
         function updateTimeAndWeather(dt) {
-            // 게임 중 천천히 실제 시간이 흐름 (1분당 1시간 비율)
             simTimeHours = (simTimeHours + dt * (1 / 60)) % 24;
             updateTimeWeatherHUD();
 
@@ -2346,7 +2667,6 @@
                     weatherParticlePositions[idx + 1] -= fallSpeed * velScale * dt;
 
                     if (!isRain) {
-                        // 눈송이 좌우 살랑거림
                         weatherParticlePositions[idx] += Math.sin(performance.now() * 0.002 + i) * 1.4 * dt;
                     } else {
                         weatherParticlePositions[idx] -= 2.5 * dt;
@@ -2361,7 +2681,6 @@
                 weatherParticles.geometry.attributes.position.needsUpdate = true;
             }
 
-            // 비/눈 올 때 전면 와이퍼 자동 작동
             if (leftWiperMesh && rightWiperMesh) {
                 if (wp.id !== 'clear') {
                     wiperPhase += dt * (wp.id === 'rain' ? 5.2 : 2.8);
@@ -2409,40 +2728,87 @@
         }
 
         function buildGuidelineSystem() {
-            guideGroup = new THREE.Group();
-            const arrowShape = new THREE.Shape();
-            arrowShape.moveTo(0, 1.35);
-            arrowShape.lineTo(-1.05, -0.55);
-            arrowShape.lineTo(-0.42, -0.55);
-            arrowShape.lineTo(-0.42, -1.25);
-            arrowShape.lineTo(0.42, -1.25);
-            arrowShape.lineTo(0.42, -0.55);
-            arrowShape.lineTo(1.05, -0.55);
-            arrowShape.closePath();
+            // 3D 도로 위 화살표 없이 미니맵 전용 경로 데이터만 사용
+            guideGroup = null;
+            guideArrows.length = 0;
+        }
 
-            const arrowGeo = new THREE.ShapeGeometry(arrowShape);
-            arrowGeo.rotateX(-Math.PI / 2);
+        // 코너 직각 꼭짓점을 크고 부드러운 원호(Fillet Arc)로 변환하여 오토파일럿이 꾸물거리지 않고 넓고 부드럽게 회전하도록 생성
+        function filletPolylineCorners(points, radius = 16.5) {
+            if (points.length <= 2) return points;
+            const result = [points[0]];
 
-            for (let i = 0; i < MAX_GUIDE_ARROWS; i++) {
-                const mat = new THREE.MeshBasicMaterial({
-                    color: 0x38bdf8,
-                    transparent: true,
-                    opacity: 0.85,
-                    side: THREE.DoubleSide,
-                    depthWrite: false
-                });
-                const mesh = new THREE.Mesh(arrowGeo, mat);
-                mesh.visible = false;
-                guideGroup.add(mesh);
-                guideArrows.push(mesh);
+            for (let i = 1; i < points.length - 1; i++) {
+                const prev = points[i - 1];
+                const curr = points[i];
+                const next = points[i + 1];
+
+                const v1x = prev.x - curr.x;
+                const v1z = prev.z - curr.z;
+                const v2x = next.x - curr.x;
+                const v2z = next.z - curr.z;
+
+                const len1 = Math.hypot(v1x, v1z);
+                const len2 = Math.hypot(v2x, v2z);
+                if (len1 < 3 || len2 < 3) {
+                    result.push(curr);
+                    continue;
+                }
+
+                const u1x = v1x / len1;
+                const u1z = v1z / len1;
+                const u2x = v2x / len2;
+                const u2z = v2z / len2;
+
+                const dot = Math.max(-0.999, Math.min(0.999, u1x * u2x + u1z * u2z));
+                const angle = Math.acos(dot);
+                if (angle > 2.85 || angle < 0.25) {
+                    result.push(curr);
+                    continue;
+                }
+
+                const tanHalf = Math.tan(angle / 2);
+                const maxCut = Math.min(len1 * 0.42, len2 * 0.42, radius / Math.max(0.2, tanHalf));
+                const arcR = maxCut * tanHalf;
+
+                const pStart = { x: curr.x + u1x * maxCut, z: curr.z + u1z * maxCut };
+                const pEnd = { x: curr.x + u2x * maxCut, z: curr.z + u2z * maxCut };
+
+                // 원호 중심 계산
+                const bisX = u1x + u2x;
+                const bisZ = u1z + u2z;
+                const bisLen = Math.hypot(bisX, bisZ);
+                if (bisLen < 0.001) {
+                    result.push(curr);
+                    continue;
+                }
+                const centerDist = arcR / Math.sin(angle / 2);
+                const cx = curr.x + (bisX / bisLen) * centerDist;
+                const cz = curr.z + (bisZ / bisLen) * centerDist;
+
+                const a1 = Math.atan2(pStart.z - cz, pStart.x - cx);
+                let a2 = Math.atan2(pEnd.z - cz, pEnd.x - cx);
+                let diff = a2 - a1;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+
+                const steps = 6;
+                for (let s = 0; s <= steps; s++) {
+                    const a = a1 + diff * (s / steps);
+                    result.push({
+                        x: cx + Math.cos(a) * arcR,
+                        z: cz + Math.sin(a) * arcR
+                    });
+                }
             }
-            scene.add(guideGroup);
+
+            result.push(points[points.length - 1]);
+            return result;
         }
 
         function computeRoadGuidePath(startX, startZ, targetX, targetZ) {
             const maxGridCoord = (CITY_GRID_SIZE / 2) * BLOCK_SPACING;
             const clampRoad = (val) => Math.max(-maxGridCoord, Math.min(maxGridCoord, Math.round(val / BLOCK_SPACING) * BLOCK_SPACING));
-            const LANE_OFFSET = 3.8; // 우측통행 차선 중심 오프셋 (황색 중앙선으로부터 우측 3.8m)
 
             const centerPts = [{ x: startX, z: startZ }];
 
@@ -2473,7 +2839,7 @@
                 const stopSnapZ = clampRoad(targetZ);
 
                 const onVerticalBus = Math.abs(effectiveStartX - busSnapX) <= Math.abs(effectiveStartZ - busSnapZ);
-                const onVerticalStop = Math.abs(targetX - stopSnapX) < 10;
+                const onVerticalStop = Math.abs(targetX - stopSnapX) < 15;
 
                 if (onVerticalBus) {
                     centerPts.push({ x: busSnapX, z: effectiveStartZ });
@@ -2505,7 +2871,6 @@
                 centerPts.push({ x: targetX, z: targetZ });
             }
 
-            // 중복 점 제거
             const uniqueCenter = [centerPts[0]];
             for (let i = 1; i < centerPts.length; i++) {
                 const prev = uniqueCenter[uniqueCenter.length - 1];
@@ -2516,8 +2881,8 @@
 
             if (uniqueCenter.length < 2) return uniqueCenter;
 
-            // 각 도로 구간을 진행 방향 기준 우측 차선(+3.8m)으로 평행 이동하여 중앙선 침범 없는 코너 궤적 생성
-            const lanePts = [{ x: startX, z: startZ }];
+            // 각 구간의 실제 도로 폭(2·4·6차선)에 맞춰 우측 주행차선 오프셋 적용
+            const lanePts = [];
             for (let i = 0; i < uniqueCenter.length - 1; i++) {
                 const p1 = uniqueCenter[i];
                 const p2 = uniqueCenter[i + 1];
@@ -2528,88 +2893,53 @@
 
                 const ux = dx / len;
                 const uz = dz / len;
-                // 진행 방향 (ux, uz)의 우측 법선 벡터: (-uz, ux)
                 const rx = -uz;
                 const rz = ux;
 
-                const isLastSeg = (i === uniqueCenter.length - 2);
-                const startOffX = p1.x + rx * LANE_OFFSET;
-                const startOffZ = p1.z + rz * LANE_OFFSET;
-                const endOffX = isLastSeg ? targetX : (p2.x + rx * LANE_OFFSET);
-                const endOffZ = isLastSeg ? targetZ : (p2.z + rz * LANE_OFFSET);
-
-                if (i > 0) {
-                    lanePts.push({ x: startOffX, z: startOffZ });
+                // 해당 구간의 도로 폭 조회
+                const midX = (p1.x + p2.x) * 0.5;
+                const midZ = (p1.z + p2.z) * 0.5;
+                let segRoadW = 16;
+                if (midZ < -maxGridCoord - 8) {
+                    segRoadW = HIGHWAY_WIDTH;
+                } else if (Math.abs(dz) >= Math.abs(dx)) {
+                    const gx = Math.max(-5, Math.min(5, Math.round(midX / BLOCK_SPACING)));
+                    segRoadW = getRoadConfigAtCoord(true, gx, midZ).width;
+                } else {
+                    const gz = Math.max(-5, Math.min(5, Math.round(midZ / BLOCK_SPACING)));
+                    segRoadW = getRoadConfigAtCoord(false, gz, midX).width;
                 }
+                const laneOffset = getRightLaneCenterOffset(segRoadW);
+
+                const isLastSeg = (i === uniqueCenter.length - 2);
+                const startOffX = p1.x + rx * laneOffset;
+                const startOffZ = p1.z + rz * laneOffset;
+                const endOffX = isLastSeg ? targetX : (p2.x + rx * laneOffset);
+                const endOffZ = isLastSeg ? targetZ : (p2.z + rz * laneOffset);
+
+                lanePts.push({ x: startOffX, z: startOffZ });
                 lanePts.push({ x: endOffX, z: endOffZ });
             }
 
-            const cleanPts = [lanePts[0]];
-            for (let i = 1; i < lanePts.length; i++) {
-                const prev = cleanPts[cleanPts.length - 1];
-                if (Math.hypot(lanePts[i].x - prev.x, lanePts[i].z - prev.z) > 1.2) {
+            const cleanPts = [];
+            for (let i = 0; i < lanePts.length; i++) {
+                if (i === 0 || Math.hypot(lanePts[i].x - cleanPts[cleanPts.length - 1].x, lanePts[i].z - cleanPts[cleanPts.length - 1].z) > 1.5) {
                     cleanPts.push(lanePts[i]);
                 }
             }
-            return cleanPts;
+
+            // 모든 직각 교차로 꺾임 구간을 크고 부드러운 원호(반경 16.5m)로 라운딩 처리
+            return filletPolylineCorners(cleanPts, 16.5);
         }
 
         function updateGuidelineSystem(now) {
-            if (!guideGroup) return;
-            if (gameMode !== 'objective') {
-                guideGroup.visible = false;
+            if (gameMode !== 'objective' || !busStops.length) {
                 currentGuidePath = [];
                 return;
             }
 
-            guideGroup.visible = true;
             const targetStop = busStops[currentStopIndex];
-            const path = computeRoadGuidePath(busState.x, busState.z, targetStop.x, targetStop.z);
-            currentGuidePath = path;
-
-            const spacing = 7.5;
-            let arrowIdx = 0;
-            let accumulatedDist = 0;
-
-            for (let s = 0; s < path.length - 1 && arrowIdx < MAX_GUIDE_ARROWS; s++) {
-                const p1 = path[s];
-                const p2 = path[s + 1];
-                const segDx = p2.x - p1.x;
-                const segDz = p2.z - p1.z;
-                const segLen = Math.hypot(segDx, segDz);
-                if (segLen < 0.5) continue;
-
-                const dirX = segDx / segLen;
-                const dirZ = segDz / segLen;
-                const yaw = Math.atan2(-dirX, -dirZ);
-
-                let d = (s === 0) ? 5.2 : 0;
-                while (d < segLen && arrowIdx < MAX_GUIDE_ARROWS) {
-                    const totalD = accumulatedDist + d;
-                    const distToGoal = Math.hypot(
-                        (p1.x + dirX * d) - targetStop.x,
-                        (p1.z + dirZ * d) - targetStop.z
-                    );
-
-                    if (distToGoal > 3.5) {
-                        const arrow = guideArrows[arrowIdx++];
-                        arrow.visible = true;
-                        arrow.position.set(p1.x + dirX * d, 0.09, p1.z + dirZ * d);
-                        arrow.rotation.y = yaw;
-
-                        const pulse = 0.5 + 0.5 * Math.sin(totalD * 0.35 - now * 0.008);
-                        arrow.scale.setScalar(0.85 + pulse * 0.3);
-                        arrow.material.color.setHex(pulse > 0.65 ? 0x34d399 : 0x38bdf8);
-                        arrow.material.opacity = 0.45 + pulse * 0.5;
-                    }
-                    d += spacing;
-                }
-                accumulatedDist += segLen;
-            }
-
-            for (let i = arrowIdx; i < MAX_GUIDE_ARROWS; i++) {
-                guideArrows[i].visible = false;
-            }
+            currentGuidePath = computeRoadGuidePath(busState.x, busState.z, targetStop.x, targetStop.z);
         }
 
         function spawnAITraffic() {
@@ -2629,14 +2959,20 @@
                 carGroup.add(body, cabin);
 
                 const isVertical = i % 2 === 0;
-                const roadLine = ((i % 11) - 5) * BLOCK_SPACING;
+                const roadIdx = ((i % 11) - 5);
+                const roadLine = roadIdx * BLOCK_SPACING;
                 const dir = (i % 4 < 2) ? 1 : -1;
+                const startAlong = (Math.random() - 0.5) * maxCoord * 1.8;
+
+                const cfg = getRoadConfigAtCoord(isVertical, roadIdx, startAlong);
+                // 일반 승용차는 버스 전용차로를 피해 내측 일반 차로(중앙선 옆 1차로)를 주행
+                const innerLaneOffset = cfg.width >= 22 ? 3.8 : (cfg.width >= 15 ? 2.4 : 2.6);
 
                 if (isVertical) {
-                    carGroup.position.set(roadLine + (dir > 0 ? -3.6 : 3.6), 0, (Math.random() - 0.5) * maxCoord * 1.8);
+                    carGroup.position.set(roadLine + (dir > 0 ? -innerLaneOffset : innerLaneOffset), 0, startAlong);
                     carGroup.rotation.y = dir > 0 ? Math.PI : 0;
                 } else {
-                    carGroup.position.set((Math.random() - 0.5) * maxCoord * 1.8, 0, roadLine + (dir > 0 ? 3.6 : -3.6));
+                    carGroup.position.set(startAlong, 0, roadLine + (dir > 0 ? innerLaneOffset : -innerLaneOffset));
                     carGroup.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
                 }
 
@@ -2644,6 +2980,7 @@
                 aiVehicles.push({
                     mesh: carGroup,
                     isVertical: isVertical,
+                    roadIdx: roadIdx,
                     isHighway: false,
                     dir: dir,
                     speed: 9 + (i % 4) * 2,
@@ -2672,6 +3009,7 @@
                 aiVehicles.push({
                     mesh: carGroup,
                     isVertical: true,
+                    roadIdx: 0,
                     isHighway: true,
                     dir: dir,
                     speed: 18 + (h % 3) * 3,
@@ -2704,11 +3042,10 @@
                     const gx = Math.max(-5, Math.min(5, Math.round(car.mesh.position.x / BLOCK_SPACING)));
                     const gz = Math.max(-5, Math.min(5, Math.round(car.mesh.position.z / BLOCK_SPACING)));
 
-                    // 진행 방향 전방의 가장 가까운 교차로 좌표 계산
                     let nextGridIdx = car.isVertical ? gz : gx;
                     const curInterPos = nextGridIdx * BLOCK_SPACING;
-                    if (car.dir > 0 && posAlong > curInterPos + 7.5) nextGridIdx += 1;
-                    if (car.dir < 0 && posAlong < curInterPos - 7.5) nextGridIdx -= 1;
+                    if (car.dir > 0 && posAlong > curInterPos + 11.5) nextGridIdx += 1;
+                    if (car.dir < 0 && posAlong < curInterPos - 11.5) nextGridIdx -= 1;
 
                     if (Math.abs(nextGridIdx) <= 5) {
                         const targetInterPos = nextGridIdx * BLOCK_SPACING;
@@ -2719,13 +3056,14 @@
                         const sigObj = getIntersectionSignal(sigGx, sigGz);
                         const mySignal = car.isVertical ? sigObj.ns : sigObj.ew;
 
-                        // 정지선(교차로 중심 10.5m 전) ~ 24m 구간에서 적색/황색 신호 시 정지
-                        if ((mySignal === 'red' || mySignal === 'yellow') && distToInter >= 9.8 && distToInter <= 24.0) {
+                        const dims = getIntersectionDimensions(sigGx, sigGz);
+                        const stopMargin = (car.isVertical ? dims.hWidth : dims.vWidth) / 2 + 2.2;
+
+                        if ((mySignal === 'red' || mySignal === 'yellow') && distToInter >= stopMargin && distToInter <= stopMargin + 14.0) {
                             mustStopForSignal = true;
                         }
                     }
 
-                    // 같은 차선 앞차와의 안전거리 유지
                     for (let k = 0; k < aiVehicles.length; k++) {
                         const other = aiVehicles[k];
                         if (other === car || other.isHighway || other.isVertical !== car.isVertical || other.dir !== car.dir) continue;
@@ -2754,10 +3092,21 @@
                     car.mesh.position.z += car.dir * currentSpeed * dt;
                     if (car.mesh.position.z > limit) car.mesh.position.z = -limit;
                     if (car.mesh.position.z < -limit) car.mesh.position.z = limit;
+
+                    // 도로 차선 폭 변화에 맞춰 부드럽게 횡방향 차선 위치 동기화
+                    const cfg = getRoadConfigAtCoord(true, car.roadIdx, car.mesh.position.z);
+                    const targetOff = cfg.width >= 22 ? 3.8 : (cfg.width >= 15 ? 2.4 : 2.6);
+                    const targetX = car.roadIdx * BLOCK_SPACING + (car.dir > 0 ? -targetOff : targetOff);
+                    car.mesh.position.x += (targetX - car.mesh.position.x) * Math.min(1, dt * 3.0);
                 } else {
                     car.mesh.position.x += car.dir * currentSpeed * dt;
                     if (car.mesh.position.x > limit) car.mesh.position.x = -limit;
                     if (car.mesh.position.x < -limit) car.mesh.position.x = limit;
+
+                    const cfg = getRoadConfigAtCoord(false, car.roadIdx, car.mesh.position.x);
+                    const targetOff = cfg.width >= 22 ? 3.8 : (cfg.width >= 15 ? 2.4 : 2.6);
+                    const targetZ = car.roadIdx * BLOCK_SPACING + (car.dir > 0 ? targetOff : -targetOff);
+                    car.mesh.position.z += (targetZ - car.mesh.position.z) * Math.min(1, dt * 3.0);
                 }
             });
         }
@@ -2771,7 +3120,7 @@
             const torsoGeo = new THREE.BoxGeometry(0.38, 0.56, 0.22);
             const limbGeo = new THREE.BoxGeometry(0.13, 0.54, 0.14);
 
-            const sidewalkOffset = ROAD_WIDTH / 2 + 1.4;
+            const sidewalkOffset = 14.2;
 
             for (let i = 0; i < 60; i++) {
                 const pedGroup = new THREE.Group();
@@ -2806,13 +3155,15 @@
 
                 if (isCrosswalk) {
                     const roadX = bx * BLOCK_SPACING;
-                    const crossZ = bz * BLOCK_SPACING + (i % 2 === 0 ? 7.2 : -7.2);
-                    startX = roadX + (i % 2 === 0 ? -9 : 9);
+                    const dims = getIntersectionDimensions(bx, bz);
+                    const crossZ = bz * BLOCK_SPACING + (i % 2 === 0 ? (dims.hWidth / 2 - 1.2) : -(dims.hWidth / 2 - 1.2));
+                    const spanX = dims.vWidth / 2 + 2.5;
+                    startX = roadX + (i % 2 === 0 ? -spanX : spanX);
                     startZ = crossZ;
                     dirX = i % 2 === 0 ? 1 : -1;
                     dirZ = 0;
-                    minX = roadX - 10.5;
-                    maxX = roadX + 10.5;
+                    minX = roadX - spanX;
+                    maxX = roadX + spanX;
                     minZ = crossZ - 1;
                     maxZ = crossZ + 1;
                 } else {
@@ -2873,14 +3224,14 @@
                     const gx = Math.max(-5, Math.min(5, Math.round(ped.x / BLOCK_SPACING)));
                     const gz = Math.max(-5, Math.min(5, Math.round(ped.z / BLOCK_SPACING)));
                     const roadX = gx * BLOCK_SPACING;
+                    const dims = getIntersectionDimensions(gx, gz);
+                    const curbEdge = dims.vWidth / 2;
                     const distFromRoadCenter = Math.abs(ped.x - roadX);
 
-                    // 횡단보도는 남북 도로(NS)를 가로지르므로, EW 차량 신호가 녹색(NS 적색)일 때 보행신호 녹색!
                     const sigObj = getIntersectionSignal(gx, gz);
                     const pedWalkGreen = (sigObj.ew === 'green');
 
-                    // 인도 연석(도로 중심에서 7.8m 이상) 대기 중일 때 보행신호가 적색이면 정지 대기
-                    if (distFromRoadCenter >= 7.6 && !pedWalkGreen) {
+                    if (distFromRoadCenter >= curbEdge && !pedWalkGreen) {
                         ped.leftLeg.rotation.x = 0;
                         ped.rightLeg.rotation.x = 0;
                         ped.leftArm.rotation.x = 0;
@@ -2888,10 +3239,9 @@
                         return;
                     }
 
-                    // 이미 횡단보도 한가운데를 건너는 중 신호가 바뀌면 빠른 걸음으로 횡단 완료
-                    if (distFromRoadCenter < 7.6 && !pedWalkGreen) {
+                    if (distFromRoadCenter < curbEdge && !pedWalkGreen) {
                         speedMultiplier = 1.55;
-                    } else if (distFromRoadCenter >= 7.6 && distToBus < 12) {
+                    } else if (distFromRoadCenter >= curbEdge && distToBus < 13) {
                         ped.leftLeg.rotation.x = 0;
                         ped.rightLeg.rotation.x = 0;
                         return;
@@ -2922,7 +3272,7 @@
         // 5. 충돌 판정, 버스 물리 & 안전 점수 시스템
         // ==========================================
         function applySafetyPenalty(points, reasonLabel) {
-            if (isArrested) return;
+            if (isArrested || gameMode === 'free') return;
             busState.safetyScore = Math.max(0, busState.safetyScore - points);
             if (busState.safetyScore <= 0) {
                 busState.safetyScore = 0;
@@ -2931,7 +3281,7 @@
         }
 
         function checkPlayerSignalViolation() {
-            if (isArrested || busState.speed <= 1.2) return;
+            if (isArrested || gameMode === 'free' || busState.speed <= 1.2) return;
             const maxGridCoord = (CITY_GRID_SIZE / 2) * BLOCK_SPACING;
             if (busState.z < -maxGridCoord - 6) return;
 
@@ -2941,7 +3291,8 @@
 
             const ix = gx * BLOCK_SPACING;
             const iz = gz * BLOCK_SPACING;
-            const inBox = Math.abs(busState.x - ix) < 6.8 && Math.abs(busState.z - iz) < 6.8;
+            const dims = getIntersectionDimensions(gx, gz);
+            const inBox = Math.abs(busState.x - ix) < (dims.vWidth / 2 - 1.0) && Math.abs(busState.z - iz) < (dims.hWidth / 2 - 1.0);
             if (!inBox) return;
 
             const key = `${gx}_${gz}`;
@@ -2964,74 +3315,89 @@
         }
 
         // ==========================================
-        // 5-1. 중앙선 침범 판정 및 우측 차선 준수 검사
+        // 5-1. 다차선 · 버스전용차로 · 중앙선 침범 판정
         // ==========================================
         function getBusLaneStatus() {
             const maxGridCoord = (CITY_GRID_SIZE / 2) * BLOCK_SPACING;
             const fwdX = -Math.sin(busState.heading);
             const fwdZ = -Math.cos(busState.heading);
 
-            // 정류장 및 급속 충전소 정차 구역은 정상 예외 처리
             if (findNearbyCharger() !== -1) {
-                return { onRoad: false, signedOffset: 4.0, isViolating: false };
+                return { onRoad: false, signedOffset: 4.5, isViolating: false, lanes: 4, hasBusLane: false, isOnBusLane: false };
             }
             for (let i = 0; i < busStops.length; i++) {
-                if (Math.hypot(busState.x - busStops[i].x, busState.z - busStops[i].z) < 11.5) {
-                    return { onRoad: false, signedOffset: 4.0, isViolating: false };
+                if (Math.hypot(busState.x - busStops[i].x, busState.z - busStops[i].z) < 12.0) {
+                    return { onRoad: false, signedOffset: 4.5, isViolating: false, lanes: 4, hasBusLane: false, isOnBusLane: false };
                 }
             }
 
-            // 1) 외곽 고속도로 구간 (z: -535 ~ -1645, 중앙선 x = 0)
+            // 1) 외곽 고속도로 구간 (왕복 4차선, 폭 22m)
             if (busState.z < -maxGridCoord - 10 && busState.z > -1645) {
                 if (Math.abs(fwdZ) >= 0.45 && Math.abs(busState.x) < HIGHWAY_WIDTH / 2 + 1.0) {
-                    // 북진(fwdZ < 0) 시 우측 차선은 x > 0, 남진(fwdZ > 0) 시 우측 차선은 x < 0
                     const signedOffset = fwdZ < 0 ? busState.x : -busState.x;
                     return {
                         onRoad: true,
                         signedOffset,
-                        isViolating: signedOffset < -0.85
+                        isViolating: signedOffset < -0.85,
+                        lanes: 4,
+                        hasBusLane: false,
+                        isOnBusLane: false
                     };
                 }
-                return { onRoad: false, signedOffset: 4.0, isViolating: false };
+                return { onRoad: false, signedOffset: 4.5, isViolating: false, lanes: 4, hasBusLane: false, isOnBusLane: false };
             }
 
-            // 2) 도심 도로망 구간
-            if (Math.abs(busState.x) <= maxGridCoord + 10 && Math.abs(busState.z) <= maxGridCoord + 10) {
+            // 2) 도심 다차선 도로망 구간
+            if (Math.abs(busState.x) <= maxGridCoord + 14 && Math.abs(busState.z) <= maxGridCoord + 14) {
                 const nearestGX = Math.max(-5, Math.min(5, Math.round(busState.x / BLOCK_SPACING)));
                 const nearestGZ = Math.max(-5, Math.min(5, Math.round(busState.z / BLOCK_SPACING)));
                 const roadX = nearestGX * BLOCK_SPACING;
                 const roadZ = nearestGZ * BLOCK_SPACING;
 
+                const dims = getIntersectionDimensions(nearestGX, nearestGZ);
                 const distToV = Math.abs(busState.x - roadX);
                 const distToH = Math.abs(busState.z - roadZ);
 
-                // 교차로 내부 박스(10.5m 이내)에서는 정상 좌회전 통과 허용
-                if (distToV <= 10.5 && distToH <= 10.5) {
-                    return { onRoad: false, signedOffset: 4.0, isViolating: false };
+                if (distToV <= dims.vWidth / 2 + 2.0 && distToH <= dims.hWidth / 2 + 2.0) {
+                    return { onRoad: false, signedOffset: 4.5, isViolating: false, lanes: 4, hasBusLane: false, isOnBusLane: false };
                 }
 
-                // 남북 도로 주행 중 (중앙선 x = roadX)
-                if (distToV < ROAD_WIDTH / 2 + 0.8 && Math.abs(fwdZ) >= 0.55) {
+                // 남북 도로 주행 중
+                const vCfg = getRoadConfigAtCoord(true, nearestGX, busState.z);
+                if (distToV < vCfg.width / 2 + 1.2 && Math.abs(fwdZ) >= 0.55) {
                     const signedOffset = fwdZ < 0 ? (busState.x - roadX) : (roadX - busState.x);
+                    const halfW = vCfg.width / 2;
+                    const laneW = (vCfg.width - 1.5) / vCfg.lanes;
+                    const onBusLane = vCfg.hasBusLane && signedOffset >= (halfW - laneW - 0.6) && signedOffset <= halfW + 0.5;
                     return {
                         onRoad: true,
                         signedOffset,
-                        isViolating: signedOffset < -0.8
+                        isViolating: signedOffset < -0.85,
+                        lanes: vCfg.lanes,
+                        hasBusLane: vCfg.hasBusLane,
+                        isOnBusLane: onBusLane
                     };
                 }
 
-                // 동서 도로 주행 중 (중앙선 z = roadZ)
-                if (distToH < ROAD_WIDTH / 2 + 0.8 && Math.abs(fwdX) >= 0.55) {
+                // 동서 도로 주행 중
+                const hCfg = getRoadConfigAtCoord(false, nearestGZ, busState.x);
+                if (distToH < hCfg.width / 2 + 1.2 && Math.abs(fwdX) >= 0.55) {
                     const signedOffset = fwdX > 0 ? (busState.z - roadZ) : (roadZ - busState.z);
+                    const halfW = hCfg.width / 2;
+                    const laneW = (hCfg.width - 1.5) / hCfg.lanes;
+                    const onBusLane = hCfg.hasBusLane && signedOffset >= (halfW - laneW - 0.6) && signedOffset <= halfW + 0.5;
                     return {
                         onRoad: true,
                         signedOffset,
-                        isViolating: signedOffset < -0.8
+                        isViolating: signedOffset < -0.85,
+                        lanes: hCfg.lanes,
+                        hasBusLane: hCfg.hasBusLane,
+                        isOnBusLane: onBusLane
                     };
                 }
             }
 
-            return { onRoad: false, signedOffset: 4.0, isViolating: false };
+            return { onRoad: false, signedOffset: 4.5, isViolating: false, lanes: 4, hasBusLane: false, isOnBusLane: false };
         }
 
         function checkPlayerCenterLineViolation() {
@@ -3039,21 +3405,38 @@
             const laneText = document.getElementById('hud-lane-text');
             const laneSub = document.getElementById('hud-lane-sub');
 
+            const status = getBusLaneStatus();
+            busState.currentRoadLanes = status.lanes;
+            busState.isOnBusLane = status.isOnBusLane;
+
             if (isArrested || Math.abs(busState.speed) <= 1.5) {
                 busState.isCrossingCenterLine = false;
                 if (laneBox && laneText && laneSub) {
-                    laneBox.style.borderColor = 'rgba(16, 185, 129, 0.25)';
-                    laneText.textContent = '🛣️ 차선: 우측 정상 주행';
-                    laneText.className = 'text-[11px] font-bold text-emerald-300';
-                    laneSub.textContent = '중앙선 준수';
+                    laneBox.style.borderColor = status.isOnBusLane ? 'rgba(56, 189, 248, 0.55)' : 'rgba(16, 185, 129, 0.25)';
+                    laneText.textContent = status.isOnBusLane
+                        ? `🚌 ${status.lanes}차선 · 버스전용차로`
+                        : `🛣️ ${status.lanes}차선 · 우측 정상 차로`;
+                    laneText.className = status.isOnBusLane
+                        ? 'text-[11px] font-extrabold text-sky-300'
+                        : 'text-[11px] font-bold text-emerald-300';
+                    laneSub.textContent = status.hasBusLane ? '버스전용차로 구간' : '중앙선 준수';
                 }
                 return;
             }
 
-            const status = getBusLaneStatus();
             busState.isCrossingCenterLine = status.isViolating;
 
             if (status.isViolating) {
+                if (gameMode === 'free') {
+                    if (laneBox && laneText && laneSub) {
+                        laneBox.style.borderColor = 'rgba(251, 191, 36, 0.55)';
+                        laneText.textContent = `🛣️ ${status.lanes}차선 · 중앙선 인접 구간`;
+                        laneText.className = 'text-[11px] font-bold text-amber-300';
+                        laneSub.textContent = '자유 주행 중';
+                    }
+                    return;
+                }
+
                 if (laneBox && laneText && laneSub) {
                     laneBox.style.borderColor = 'rgba(244, 63, 94, 0.85)';
                     laneText.textContent = '🚨 중앙선 침범! 우측 차선 복귀';
@@ -3070,12 +3453,48 @@
                 }
             } else {
                 if (laneBox && laneText && laneSub) {
-                    laneBox.style.borderColor = 'rgba(16, 185, 129, 0.25)';
-                    laneText.textContent = '🛣️ 차선: 우측 정상 주행';
-                    laneText.className = 'text-[11px] font-bold text-emerald-300';
-                    laneSub.textContent = busState.autoMode === 'full' ? '오토 차선유지' : '중앙선 준수';
+                    if (status.isOnBusLane) {
+                        laneBox.style.borderColor = 'rgba(56, 189, 248, 0.65)';
+                        laneText.textContent = `🚌 ${status.lanes}차선 · 버스전용차로 주행 중`;
+                        laneText.className = 'text-[11px] font-extrabold text-sky-300';
+                        laneSub.textContent = '우선 통행 차로';
+                    } else {
+                        laneBox.style.borderColor = 'rgba(16, 185, 129, 0.25)';
+                        laneText.textContent = `🛣️ ${status.lanes}차선 · 우측 정상 주행`;
+                        laneText.className = 'text-[11px] font-bold text-emerald-300';
+                        laneSub.textContent = busState.autoMode === 'full' ? '오토 차선유지' : '중앙선 준수';
+                    }
                 }
             }
+        }
+
+        function normalizeAngle(angle) {
+            while (angle > Math.PI) angle -= Math.PI * 2;
+            while (angle < -Math.PI) angle += Math.PI * 2;
+            return angle;
+        }
+
+        function setAutoMode(mode, silent = false) {
+            busState.autoMode = mode;
+            if (mode === 'cruise') {
+                const minCruise = 25 / 3.6;
+                busState.cruiseTargetSpeed = Math.max(minCruise, Math.abs(busState.speed));
+                if (!silent) {
+                    const targetKmh = Math.round(busState.cruiseTargetSpeed * 3.6);
+                    showToast(`오토 1단계: 속도 고정 (${targetKmh} km/h) 활성화`, "🤖");
+                }
+            } else if (mode === 'full') {
+                busState.freeAutoTarget = null;
+                if (!silent) {
+                    showToast("오토 2단계: 완전 오토 주행 활성화 (차선·신호·정류장 자동 제어)", "🤖");
+                }
+            } else {
+                busState.freeAutoTarget = null;
+                if (!silent) {
+                    showToast("오토 3단계: 수동 운전 모드로 복귀했습니다.", "🎮");
+                }
+            }
+            updateDashboardUI();
         }
 
         function cycleAutoMode() {
@@ -3091,14 +3510,13 @@
         function getFreeAutoLookahead() {
             const maxGridCoord = (CITY_GRID_SIZE / 2) * BLOCK_SPACING;
             const onHighway = busState.z < -maxGridCoord - 5;
-            const LANE_OFFSET = 3.8;
 
             if (onHighway) {
                 if (busState.z <= -1645) {
-                    return { x: busState.x < 0 ? 4.4 : -4.4, z: -1580, isCorner: true };
+                    return { x: busState.x < 0 ? 5.2 : -5.2, z: -1580, isCorner: true };
                 }
                 const headingNorth = Math.cos(busState.heading) >= 0;
-                const laneX = headingNorth ? 4.4 : -4.4;
+                const laneX = headingNorth ? 5.2 : -5.2;
                 const nextZ = headingNorth
                     ? Math.max(-1660, busState.z - 22)
                     : Math.min(-maxGridCoord + 20, busState.z + 22);
@@ -3108,7 +3526,7 @@
             const snapX = Math.max(-maxGridCoord, Math.min(maxGridCoord, Math.round(busState.x / BLOCK_SPACING) * BLOCK_SPACING));
             const snapZ = Math.max(-maxGridCoord, Math.min(maxGridCoord, Math.round(busState.z / BLOCK_SPACING) * BLOCK_SPACING));
 
-            if (!busState.freeAutoTarget || Math.hypot(busState.x - busState.freeAutoTarget.x, busState.z - busState.freeAutoTarget.z) < 12) {
+            if (!busState.freeAutoTarget || Math.hypot(busState.x - busState.freeAutoTarget.x, busState.z - busState.freeAutoTarget.z) < 14) {
                 const dirs = [
                     { dx: 0, dz: -1 },
                     { dx: 1, dz: 0 },
@@ -3128,20 +3546,24 @@
                 let chosen = validDirs[0] || dirs[0];
                 if (validDirs.length > 0) {
                     const straight = validDirs.find(d => (d.dx * fwdX + d.dz * fwdZ) > 0.75);
-                    if (straight && Math.random() < 0.72) {
+                    if (straight && Math.random() < 0.75) {
                         chosen = straight;
                     } else {
                         chosen = validDirs[Math.floor(Math.random() * validDirs.length)];
                     }
                 }
 
-                // 진행 방향 (dx, dz)의 우측 법선 (-dz, dx) 방향으로 3.8m 오프셋 적용
-                const laneOffsetX = -chosen.dz * LANE_OFFSET;
-                const laneOffsetZ = chosen.dx * LANE_OFFSET;
+                const nextCenterX = snapX + chosen.dx * BLOCK_SPACING;
+                const nextCenterZ = snapZ + chosen.dz * BLOCK_SPACING;
+                const isVert = Math.abs(chosen.dz) > 0;
+                const gridIdx = Math.round((isVert ? nextCenterX : nextCenterZ) / BLOCK_SPACING);
+                const along = isVert ? (snapZ + nextCenterZ) * 0.5 : (snapX + nextCenterX) * 0.5;
+                const segCfg = getRoadConfigAtCoord(isVert, gridIdx, along);
+                const laneOff = getRightLaneCenterOffset(segCfg.width);
 
                 busState.freeAutoTarget = {
-                    x: snapX + chosen.dx * BLOCK_SPACING + laneOffsetX,
-                    z: snapZ + chosen.dz * BLOCK_SPACING + laneOffsetZ
+                    x: nextCenterX + (-chosen.dz * laneOff),
+                    z: nextCenterZ + (chosen.dx * laneOff)
                 };
             }
 
@@ -3149,11 +3571,37 @@
             return {
                 x: busState.freeAutoTarget.x,
                 z: busState.freeAutoTarget.z,
-                isCorner: distToTarget < 24
+                isCorner: distToTarget < 26
             };
         }
 
+        // 경로 상에서 현재 위치로부터 lookaheadDist 만큼 앞선 점을 부드럽게 샘플링
+        function sampleLookaheadAlongPath(path, startX, startZ, lookaheadDist) {
+            if (!path || path.length === 0) return null;
+            if (path.length === 1) return path[0];
+
+            // 시작점(path[0]은 현재 위치이므로 path[1] 이후 세그먼트부터 검사)에서 전방 거리 누적
+            let remain = lookaheadDist;
+            for (let i = 0; i < path.length - 1; i++) {
+                const p1 = path[i];
+                const p2 = path[i + 1];
+                const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+                if (segLen < 0.05) continue;
+                if (segLen >= remain) {
+                    const t = remain / segLen;
+                    return {
+                        x: p1.x + (p2.x - p1.x) * t,
+                        z: p1.z + (p2.z - p1.z) * t
+                    };
+                }
+                remain -= segLen;
+            }
+            return path[path.length - 1];
+        }
+
+        // Pure Pursuit 기하학 조향 제어: 꾸물거림(진동) 없이 원호 궤적을 따라 매끄럽게 주행
         function computeFullAutopilotControls(dt) {
+            const spec = VEHICLE_TYPES[selectedVehicleId];
             const sinH = Math.sin(busState.heading);
             const cosH = Math.cos(busState.heading);
 
@@ -3168,82 +3616,72 @@
                     ? currentGuidePath
                     : computeRoadGuidePath(busState.x, busState.z, targetStop.x, targetStop.z);
 
-                // 교차로 코너를 크게 돌며 중앙선을 침범하지 않도록 도심에서는 11.5m 전방 목표점을 추종
-                let remain = busState.z < -530 ? 18.0 : 11.5;
-                lookaheadPt = { x: targetStop.x, z: targetStop.z };
-                for (let i = 0; i < path.length - 1; i++) {
-                    const segLen = Math.hypot(path[i + 1].x - path[i].x, path[i + 1].z - path[i].z);
-                    if (segLen >= remain) {
-                        const t = remain / Math.max(0.01, segLen);
-                        lookaheadPt = {
-                            x: path[i].x + (path[i + 1].x - path[i].x) * t,
-                            z: path[i].z + (path[i + 1].z - path[i].z) * t
-                        };
-                        break;
-                    }
-                    remain -= segLen;
-                }
+                // 속도에 비례하는 여유로운 전방 주시 거리(12m ~ 22m)로 꾸물거림 원천 제거
+                const dynamicLookahead = Math.max(11.5, Math.min(22.0, 11.5 + Math.abs(busState.speed) * 0.45));
+                lookaheadPt = sampleLookaheadAlongPath(path, busState.x, busState.z, dynamicLookahead)
+                    || { x: targetStop.x, z: targetStop.z };
 
-                if (distToStop < 6.2) {
+                if (distToStop < 6.0) {
                     desiredSpeed = 0;
                     shouldOpenDoorAtStop = true;
-                } else if (distToStop < 44.0) {
-                    desiredSpeed = Math.max(3.2, (distToStop / 44.0) * 14.0);
+                } else if (distToStop < 45.0) {
+                    desiredSpeed = Math.max(3.2, (distToStop / 45.0) * 14.0);
                 }
             } else {
                 const freePt = getFreeAutoLookahead();
                 lookaheadPt = { x: freePt.x, z: freePt.z };
-                if (freePt.isCorner) desiredSpeed = Math.min(desiredSpeed, 8.8);
+                if (freePt.isCorner) desiredSpeed = Math.min(desiredSpeed, 9.0);
             }
 
             let desiredSteer = 0;
             if (lookaheadPt) {
                 const tx = lookaheadPt.x - busState.x;
                 const tz = lookaheadPt.z - busState.z;
+                const Ld = Math.max(4.5, Math.hypot(tx, tz));
                 const targetHeading = Math.atan2(-tx, -tz);
-                const headingErr = normalizeAngle(targetHeading - busState.heading);
+                const alpha = normalizeAngle(targetHeading - busState.heading);
 
-                if (Math.abs(headingErr) > 0.34 && desiredSpeed > 0) {
-                    desiredSpeed = Math.min(desiredSpeed, 8.5);
+                if (Math.abs(alpha) > 0.30 && desiredSpeed > 0) {
+                    desiredSpeed = Math.min(desiredSpeed, 8.8);
                 }
+
+                // Pure Pursuit 공식: delta = atan(2 * L * sin(alpha) / Ld)
+                const purePursuitSteer = Math.atan2(2.0 * spec.wheelbase * Math.sin(alpha), Ld);
                 desiredSteer = Math.max(
                     -busState.maxSteerAngle,
-                    Math.min(busState.maxSteerAngle, headingErr * 1.25)
+                    Math.min(busState.maxSteerAngle, purePursuitSteer)
                 );
             }
 
-            // 오토파일럿 중앙선 침범 능동 방어 보정: 황색 중앙선으로부터 2.4m 이내로 접근하면 우측 차선으로 부드럽게 복귀
+            // 중앙선 접근 시 우측 차선으로 부드럽게 복귀
             const laneStatus = getBusLaneStatus();
-            if (laneStatus.onRoad && laneStatus.signedOffset < 2.4) {
-                const intrusion = 2.4 - laneStatus.signedOffset;
-                const rightKeepBias = Math.min(0.42, intrusion * 0.16);
+            if (laneStatus.onRoad && laneStatus.signedOffset < 2.2) {
+                const intrusion = 2.2 - laneStatus.signedOffset;
+                const rightKeepBias = Math.min(0.28, intrusion * 0.11);
                 desiredSteer = Math.max(-busState.maxSteerAngle, desiredSteer - rightKeepBias);
-                if (laneStatus.signedOffset < 0.8 && desiredSpeed > 0) {
-                    desiredSpeed = Math.min(desiredSpeed, 7.5);
-                }
             }
 
             if (shouldOpenDoorAtStop && Math.abs(busState.speed) < 0.3) {
-            // 조향 처리 (부드럽고 큰 선회 반경 구현)
-            const speedAssist = Math.max(0.58, 1.0 - Math.max(0, Math.abs(busState.speed) - 24) * 0.008);
-            const effectiveMaxSteer = busState.maxSteerAngle * speedAssist;
-            const steerSpeed = 2.65;
-
-            if (busState.autoMode === 'full') {
-                const autoSteerCtrl = computeFullAutopilotControls(dt);
-                const targetSteer = Math.max(-effectiveMaxSteer, Math.min(effectiveMaxSteer, autoSteerCtrl.desiredSteer));
-                busState.steerAngle += (targetSteer - busState.steerAngle) * Math.min(1, dt * 6.5);
-            } else if (keys.left) {
-                busState.steerAngle = Math.min(effectiveMaxSteer, busState.steerAngle + steerSpeed * dt);
-            } else if (keys.right) {
-                busState.steerAngle = Math.max(-effectiveMaxSteer, busState.steerAngle - steerSpeed * dt);
-            } else {
-                if (Math.abs(busState.steerAngle) < 0.02) {
-                    busState.steerAngle = 0;
-                } else {
-                    busState.steerAngle -= Math.sign(busState.steerAngle) * (steerSpeed * 1.25) * dt;
+                if (!busState.doorOpen && !isBoardingCompleteForCurrentStop) {
+                    busState.doorOpen = true;
+                    SoundFX.playDoor();
+                    showToast("완전 오토: 정류장 도착 후 출입문을 개방했습니다.", "🤖");
                 }
             }
+
+            // 전방 AI 차량 감지 감속
+            for (let i = 0; i < aiVehicles.length; i++) {
+                const car = aiVehicles[i];
+                const dx = car.mesh.position.x - busState.x;
+                const dz = car.mesh.position.z - busState.z;
+                const fwd = -dx * sinH - dz * cosH;
+                const lat = dx * cosH - dz * sinH;
+                if (fwd > 0 && fwd < 20 && Math.abs(lat) < 2.8) {
+                    desiredSpeed = fwd < 10 ? 0 : Math.min(desiredSpeed, 5.0);
+                }
+            }
+
+            // 전방 보행자 감지 정지
             for (let j = 0; j < pedestrians.length; j++) {
                 const ped = pedestrians[j];
                 const dx = ped.x - busState.x;
@@ -3255,10 +3693,10 @@
                 }
             }
 
-            // 완전 오토 모드 교차로 신호등 준수 (적색/황색 신호 시 정지선 앞 정차)
+            // 완전 오토 모드 교차로 신호등 준수
             const upcomingSig = getUpcomingIntersectionForBus();
             if (upcomingSig && (upcomingSig.state === 'red' || upcomingSig.state === 'yellow')) {
-                const distToStopLine = upcomingSig.distToCenter - 11.2;
+                const distToStopLine = upcomingSig.distToCenter - (upcomingSig.stopHalfSpan + 2.8);
                 if (distToStopLine >= -1.0 && distToStopLine <= 34.0) {
                     if (distToStopLine <= 2.2) {
                         desiredSpeed = 0;
@@ -3271,22 +3709,267 @@
             return { desiredSpeed, desiredSteer };
         }
 
+        // ==========================================
+        // 5-2. 안전점수 0점 경찰 출동 및 체포 애니메이션
+        // ==========================================
+        function createPoliceCarMesh() {
+            const car = new THREE.Group();
+            const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.25 });
+            const navyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.35, metalness: 0.3 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.7 });
+
+            const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.56, 4.4), navyMat);
+            lowerBody.position.y = 0.52;
+            const upperBody = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.34, 4.35), whiteMat);
+            upperBody.position.y = 0.94;
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.56, 2.25), glassMat);
+            cabin.position.set(0, 1.34, -0.05);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.1, 2.1), whiteMat);
+            roof.position.set(0, 1.64, -0.05);
+
+            const redLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const blueLightMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+            const redBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.24), redLightMat);
+            redBeacon.position.set(-0.36, 1.76, -0.05);
+            const blueBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.24), blueLightMat);
+            blueBeacon.position.set(0.36, 1.76, -0.05);
+
+            car.add(lowerBody, upperBody, cabin, roof, redBeacon, blueBeacon);
+            car.userData = { redLightMat, blueLightMat };
+            return car;
+        }
+
+        function createPoliceOfficerMesh() {
+            const officer = new THREE.Group();
+            const uniformMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.6 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.6 });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), skinMat);
+            head.position.y = 1.56;
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.18, 0.12, 12), capMat);
+            cap.position.y = 1.71;
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.58, 0.24), uniformMat);
+            torso.position.y = 1.1;
+
+            const limbGeo = new THREE.BoxGeometry(0.13, 0.54, 0.14);
+            const leftLeg = new THREE.Mesh(limbGeo, uniformMat);
+            leftLeg.position.set(-0.1, 0.48, 0);
+            const rightLeg = new THREE.Mesh(limbGeo, uniformMat);
+            rightLeg.position.set(0.1, 0.48, 0);
+            const leftArm = new THREE.Mesh(limbGeo, uniformMat);
+            leftArm.position.set(-0.28, 1.08, 0);
+            const rightArm = new THREE.Mesh(limbGeo, uniformMat);
+            rightArm.position.set(0.28, 1.08, 0);
+
+            officer.add(head, cap, torso, leftLeg, rightLeg, leftArm, rightArm);
+            officer.userData = { leftLeg, rightLeg, leftArm, rightArm };
+            return officer;
+        }
+
+        function triggerPoliceArrest(reasonLabel) {
+            if (isArrested) return;
+            isArrested = true;
+            arrestTimer = 0;
+            arrestModalShown = false;
+            arrestReason = reasonLabel || "교통법규 위반 및 사고 누적";
+
+            busState.speed = 0;
+            busState.throttleRamp = 0;
+            busState.autoMode = 'off';
+            keys.forward = false;
+            keys.backward = false;
+            keys.left = false;
+            keys.right = false;
+            keys.brake = false;
+
+            const vignette = document.getElementById('arrest-vignette');
+            if (vignette) vignette.classList.remove('hidden');
+
+            SoundFX.startSiren();
+            showToast("🚨 안전점수 0점! 경찰 순찰차가 출동하여 차량을 차단합니다!", "🚔");
+
+            if (scene) {
+                if (arrestGroup) {
+                    scene.remove(arrestGroup);
+                }
+                policeCars.length = 0;
+                arrestGroup = new THREE.Group();
+
+                const spec = VEHICLE_TYPES[selectedVehicleId];
+                const halfL = spec.length / 2;
+                const sinH = Math.sin(busState.heading);
+                const cosH = Math.cos(busState.heading);
+                const fwdX = -sinH;
+                const fwdZ = -cosH;
+                const rightX = cosH;
+                const rightZ = -sinH;
+
+                const frontCar = createPoliceCarMesh();
+                const fStart = {
+                    x: busState.x + fwdX * (halfL + 32) - rightX * 12,
+                    z: busState.z + fwdZ * (halfL + 32) - rightZ * 12
+                };
+                const fEnd = {
+                    x: busState.x + fwdX * (halfL + 5.8) - rightX * 1.2,
+                    z: busState.z + fwdZ * (halfL + 5.8) - rightZ * 1.2
+                };
+                frontCar.position.set(fStart.x, 0, fStart.z);
+                frontCar.rotation.y = busState.heading + Math.PI * 0.68;
+                frontCar.userData.startPos = fStart;
+                frontCar.userData.endPos = fEnd;
+
+                const sideCar = createPoliceCarMesh();
+                const sStart = {
+                    x: busState.x - fwdX * 26 - rightX * 16,
+                    z: busState.z - fwdZ * 26 - rightZ * 16
+                };
+                const sEnd = {
+                    x: busState.x - fwdX * 1.5 - rightX * 4.4,
+                    z: busState.z - fwdZ * 1.5 - rightZ * 4.4
+                };
+                sideCar.position.set(sStart.x, 0, sStart.z);
+                sideCar.rotation.y = busState.heading - 0.18;
+                sideCar.userData.startPos = sStart;
+                sideCar.userData.endPos = sEnd;
+
+                arrestGroup.add(frontCar, sideCar);
+                policeCars.push(frontCar, sideCar);
+
+                policeOfficer = createPoliceOfficerMesh();
+                policeOfficer.visible = false;
+                policeOfficer.userData.startPos = {
+                    x: sEnd.x + rightX * 1.2,
+                    z: sEnd.z + rightZ * 1.2
+                };
+                policeOfficer.userData.endPos = {
+                    x: busState.x + fwdX * (halfL - 1.5) - rightX * 1.85,
+                    z: busState.z + fwdZ * (halfL - 1.5) - rightZ * 1.85
+                };
+                arrestGroup.add(policeOfficer);
+
+                scene.add(arrestGroup);
+            }
+        }
+
+        function updateArrestAnimation(dt) {
+            if (!isArrested) return;
+            arrestTimer += dt;
+
+            const flashRed = Math.floor(arrestTimer * 7) % 2 === 0;
+            policeCars.forEach(car => {
+                if (car.userData && car.userData.redLightMat && car.userData.blueLightMat) {
+                    car.userData.redLightMat.color.setHex(flashRed ? 0xff2a2a : 0x450a0a);
+                    car.userData.blueLightMat.color.setHex(!flashRed ? 0x38bdf8 : 0x172554);
+                }
+            });
+
+            const carMoveT = Math.min(1, arrestTimer / 1.6);
+            const easeOut = 1 - Math.pow(1 - carMoveT, 3);
+            policeCars.forEach(car => {
+                const sp = car.userData.startPos;
+                const ep = car.userData.endPos;
+                if (sp && ep) {
+                    car.position.x = sp.x + (ep.x - sp.x) * easeOut;
+                    car.position.z = sp.z + (ep.z - sp.z) * easeOut;
+                }
+            });
+
+            if (policeOfficer && arrestTimer >= 1.6) {
+                policeOfficer.visible = true;
+                const walkT = Math.min(1, (arrestTimer - 1.6) / 1.8);
+                const sp = policeOfficer.userData.startPos;
+                const ep = policeOfficer.userData.endPos;
+                policeOfficer.position.x = sp.x + (ep.x - sp.x) * walkT;
+                policeOfficer.position.z = sp.z + (ep.z - sp.z) * walkT;
+                policeOfficer.rotation.y = Math.atan2(ep.x - sp.x, ep.z - sp.z);
+
+                const { leftLeg, rightLeg, leftArm, rightArm } = policeOfficer.userData;
+                if (walkT < 1) {
+                    const swing = Math.sin(arrestTimer * 10) * 0.45;
+                    leftLeg.rotation.x = swing;
+                    rightLeg.rotation.x = -swing;
+                    leftArm.rotation.x = -swing * 0.7;
+                    rightArm.rotation.x = swing * 0.7;
+                } else {
+                    leftLeg.rotation.x = 0;
+                    rightLeg.rotation.x = 0;
+                    leftArm.rotation.x = 0;
+                    rightArm.rotation.x = -0.85;
+                }
+            }
+
+            if (arrestTimer >= 3.6 && !arrestModalShown) {
+                arrestModalShown = true;
+                const reasonEl = document.getElementById('arrest-reason-text');
+                const fareEl = document.getElementById('arrest-final-fare');
+                const modal = document.getElementById('arrest-modal');
+                if (reasonEl) {
+                    reasonEl.textContent = `${arrestReason}으로 안전점수가 0점에 도달하여 출동한 순찰차에 의해 운행이 정지되었습니다.`;
+                }
+                if (fareEl) {
+                    fareEl.textContent = `₩${busState.fare.toLocaleString()}`;
+                }
+                if (modal) {
+                    modal.classList.remove('hidden');
+                }
+            }
+        }
+
+        function resetAfterArrest(openSetup = false) {
+            isArrested = false;
+            arrestTimer = 0;
+            arrestModalShown = false;
+            SoundFX.stopSiren();
+
+            const vignette = document.getElementById('arrest-vignette');
+            const arrestModal = document.getElementById('arrest-modal');
+            if (vignette) vignette.classList.add('hidden');
+            if (arrestModal) arrestModal.classList.add('hidden');
+
+            if (arrestGroup && scene) {
+                scene.remove(arrestGroup);
+                arrestGroup = null;
+            }
+            policeCars.length = 0;
+            policeOfficer = null;
+
+            busState.safetyScore = 1000;
+            busState.speed = 0;
+            busState.throttleRamp = 0;
+            busState.steerAngle = 0;
+            busState.doorOpen = false;
+            busState.autoMode = 'off';
+            passedIntersectionViolations.clear();
+
+            if (openSetup) {
+                isGameStarted = false;
+                const startModal = document.getElementById('start-modal');
+                if (startModal) startModal.classList.remove('hidden');
+            } else {
+                showToast("안전점수 1,000점으로 복구되었습니다. 교통법규를 준수해 운행하세요!", "👮‍♂️");
+            }
+            updateDashboardUI();
+        }
+
         function checkBusCollision(nextX, nextZ, nextHeading) {
             const spec = VEHICLE_TYPES[selectedVehicleId];
             const halfL = spec.length / 2 - 0.3;
             const halfW = 1.22;
             const maxCityBound = (CITY_GRID_SIZE / 2) * BLOCK_SPACING + 22;
 
-            // 외곽 경계 및 고속도로 가드레일 충돌 검사
+            // 외곽 경계 및 고속도로 가드레일(제1휴게소 진출입 베이 z:-985~-935 개방) 충돌 검사
             if (nextZ > maxCityBound || nextZ < HIGHWAY_END_Z - 58) return true;
             if (nextZ >= -535 && Math.abs(nextX) > maxCityBound) return true;
-            if (nextZ < -535 && nextZ > -1646 && Math.abs(nextX) > HIGHWAY_WIDTH / 2 - 1.35) return true;
+            if (nextZ < -535 && nextZ > -1646) {
+                const inRestBay = (nextZ >= -985 && nextZ <= -935 && nextX >= 0 && nextX <= 17.5);
+                if (!inRestBay && Math.abs(nextX) > HIGHWAY_WIDTH / 2 - 1.35) return true;
+            }
             if (nextZ <= -1646 && Math.abs(nextX) > 61) return true;
 
             const sinH = Math.sin(nextHeading);
             const cosH = Math.cos(nextHeading);
 
-            // 버스 전후좌우 핵심 검사 지점
             const sampleOffsets = [
                 [0, 0],
                 [-halfW, -halfL], [halfW, -halfL],
@@ -3312,7 +3995,6 @@
         function resolveDynamicCollisions(bx, bz) {
             if (isArrested) return;
 
-            // AI 차량 접촉 사고 검사
             for (let i = 0; i < aiVehicles.length; i++) {
                 const car = aiVehicles[i];
                 const dx = car.mesh.position.x - bx;
@@ -3330,13 +4012,14 @@
                         car.penaltyCooldown = 2.5;
                         busState.speed *= 0.45;
                         SoundFX.playCrash();
-                        showToast("🚨 차량 접촉 사고 발생! 안전점수 -150점", "💥");
-                        applySafetyPenalty(150, "차량 접촉 사고 누적");
+                        if (gameMode !== 'free') {
+                            showToast("🚨 차량 접촉 사고 발생! 안전점수 -150점", "💥");
+                            applySafetyPenalty(150, "차량 접촉 사고 누적");
+                        }
                     }
                 }
             }
 
-            // 보행자 충돌 사고 검사
             for (let j = 0; j < pedestrians.length; j++) {
                 const ped = pedestrians[j];
                 const dx = ped.x - bx;
@@ -3355,8 +4038,10 @@
                         ped.penaltyCooldown = 3.0;
                         busState.speed *= 0.35;
                         SoundFX.playCrash();
-                        showToast("🚨 보행자 충돌 사고! 안전점수 -300점", "⚠️");
-                        applySafetyPenalty(300, "보행자 충돌 사고");
+                        if (gameMode !== 'free') {
+                            showToast("🚨 보행자 충돌 사고! 안전점수 -300점", "⚠️");
+                            applySafetyPenalty(300, "보행자 충돌 사고");
+                        }
                     }
                 }
             }
@@ -3375,6 +4060,7 @@
             busState.isRegenerating = false;
 
             const deadBanner = document.getElementById('dead-battery-banner');
+            let autoControl = null;
 
             if (busState.battery <= 0) {
                 busState.battery = 0;
@@ -3389,7 +4075,6 @@
             } else {
                 if (deadBanner) deadBanner.classList.add('hidden');
 
-                let autoControl = null;
                 if (busState.autoMode === 'full') {
                     if (keys.brake) {
                         setAutoMode('off', true);
@@ -3514,33 +4199,32 @@
                 }
             }
 
-            // 조향 처리
-            const speedAssist = Math.max(0.58, 1.0 - Math.max(0, Math.abs(busState.speed) - 24) * 0.008);
+            // 조향 처리: 대형 버스다운 넓고 부드러운 선회 반경 & 점진적 스티어링 응답
+            const speedAssist = Math.max(0.42, 1.0 - Math.max(0, Math.abs(busState.speed) - 18) * 0.011);
             const effectiveMaxSteer = busState.maxSteerAngle * speedAssist;
-            const steerSpeed = 3.5;
+            const steerSpeed = 1.65;
 
-            if (busState.autoMode === 'full') {
-                const autoSteerCtrl = computeFullAutopilotControls(dt);
-                const targetSteer = Math.max(-effectiveMaxSteer, Math.min(effectiveMaxSteer, autoSteerCtrl.desiredSteer));
-                busState.steerAngle += (targetSteer - busState.steerAngle) * Math.min(1, dt * 8.5);
+            if (busState.autoMode === 'full' && autoControl) {
+                const targetSteer = Math.max(-effectiveMaxSteer, Math.min(effectiveMaxSteer, autoControl.desiredSteer));
+                busState.steerAngle += (targetSteer - busState.steerAngle) * Math.min(1, dt * 4.5);
             } else if (keys.left) {
                 busState.steerAngle = Math.min(effectiveMaxSteer, busState.steerAngle + steerSpeed * dt);
             } else if (keys.right) {
                 busState.steerAngle = Math.max(-effectiveMaxSteer, busState.steerAngle - steerSpeed * dt);
             } else {
-                if (Math.abs(busState.steerAngle) < 0.02) {
+                if (Math.abs(busState.steerAngle) < 0.012) {
                     busState.steerAngle = 0;
                 } else {
-                    busState.steerAngle -= Math.sign(busState.steerAngle) * (steerSpeed * 1.4) * dt;
+                    busState.steerAngle -= Math.sign(busState.steerAngle) * (steerSpeed * 1.1) * dt;
                 }
             }
 
-            // 다중 서브스텝 정밀 이동 및 충돌 판정
+            // 다중 서브스텝 정밀 이동 (실제 버스 휠베이스 기반 부드럽고 큰 선회 궤적)
             if (Math.abs(busState.speed) > 0.01) {
                 const totalTravel = Math.abs(busState.speed * dt);
                 const subSteps = Math.max(1, Math.min(16, Math.ceil(totalTravel / 1.1)));
                 const subDt = dt / subSteps;
-                const turnAgility = 1.28;
+                const turnAgility = 0.96;
 
                 for (let step = 0; step < subSteps; step++) {
                     const angularVelocity = (busState.speed / spec.wheelbase) * Math.tan(busState.steerAngle) * turnAgility;
@@ -3581,7 +4265,7 @@
             wheelMeshes.forEach(w => { w.rotation.x += wheelSpin; });
 
             if (steeringWheelMesh) {
-                steeringWheelMesh.rotation.z = busState.steerAngle * 5.2;
+                steeringWheelMesh.rotation.z = busState.steerAngle * 6.0;
             }
 
             const targetDoor = busState.doorOpen ? 1 : 0;
@@ -3758,23 +4442,26 @@
             const modeText = document.getElementById('hud-mode-text');
             const labelEl = document.getElementById('hud-next-stop-label');
             const stopEl = document.getElementById('hud-next-stop');
+            const objStatsBox = document.getElementById('hud-objective-stats');
             const safetyBox = document.getElementById('hud-safety-box');
 
             if (gameMode === 'objective') {
                 if (modeText) modeText.textContent = '모드: 목표 (가이드라인)';
                 if (labelEl) labelEl.textContent = '다음 정류장';
                 if (stopEl) stopEl.textContent = busStops[currentStopIndex].name;
+                if (objStatsBox) objStatsBox.classList.remove('hidden');
                 if (safetyBox) safetyBox.classList.remove('hidden');
                 updateBusStopMarkerPosition();
-                showToast("목표 모드 전환: 3D 가이드라인을 따라 정류장을 순환하세요.", "🎯");
+                showToast("목표 모드 전환: 미니맵 경로를 따라 정류장을 순환하세요.", "🎯");
             } else {
                 if (modeText) modeText.textContent = '모드: 자유 (자유 주행)';
                 if (labelEl) labelEl.textContent = '자유 주행 구역';
                 if (stopEl) stopEl.textContent = '메가 도심 · 외곽 고속도로 전 구간';
-                if (safetyBox) safetyBox.classList.remove('hidden');
+                if (objStatsBox) objStatsBox.classList.add('hidden');
+                if (safetyBox) safetyBox.classList.add('hidden');
                 const boardingBox = document.getElementById('hud-boarding-box');
                 if (boardingBox) boardingBox.classList.add('hidden');
-                showToast("자유 모드 전환: 신호등과 안전점수는 동일하게 적용됩니다.", "🛣️");
+                showToast("자유 모드 전환: 운임과 안전점수 없이 자유롭게 주행하세요!", "🛣️");
             }
         }
 
@@ -3797,7 +4484,8 @@
             if (vehEl) vehEl.textContent = spec.name;
 
             if (resetPos) {
-                busState.x = 0;
+                // 6차선 중심간선(gx=0)의 우측 버스전용차로(+8.2m) 위에서 정렬 출발
+                busState.x = 8.2;
                 busState.z = selectedRouteId === 'highway_shuttle' ? -360 : 210;
                 busState.heading = 0;
                 busState.speed = 0;
@@ -3942,7 +4630,7 @@
         }
 
         // ==========================================
-        // 8. 1인칭 / 3인칭 시점 제어 (V 키 & 마우스 자유 회전) & 레이더 미니맵
+        // 8. 1인칭 / 3인칭 시점 제어 & 레이더 미니맵
         // ==========================================
         function resetCameraAngles() {
             camYawOffset = 0;
@@ -3968,7 +4656,6 @@
         function updateCamera(dt) {
             if (!camera) return;
             if (isArrested) {
-                // 경찰 체포 시 버스 운전석과 출동한 순찰차를 드라마틱하게 비추는 시네마틱 앵글
                 const sweepAngle = busState.heading - 0.65 + Math.sin(arrestTimer * 0.7) * 0.25;
                 const camDist = 14.5;
                 const targetCamX = busState.x + Math.sin(sweepAngle) * camDist;
@@ -4010,7 +4697,6 @@
                 const lookTargetZ = camZ - Math.cos(lookYaw) * cosP * 24;
                 camera.lookAt(lookTargetX, lookTargetY, lookTargetZ);
             } else {
-                // 3인칭 전방위 360도 오빗 + 상하 각도 + 휠 줌 카메라
                 const baseDist = halfL + 7.4 + Math.min(4.0, speedKmh * 0.02) + camZoomDistance;
                 const distBehind = Math.max(5.5, Math.min(28.0, baseDist));
 
@@ -4054,12 +4740,15 @@
             const halfGrid = CITY_GRID_SIZE / 2;
             const totalLen = CITY_GRID_SIZE * BLOCK_SPACING * scale;
 
-            minimapCtx.strokeStyle = '#334155';
-            minimapCtx.lineWidth = Math.max(1.5, ROAD_WIDTH * scale);
+            // 미니맵에 각 도로의 실제 차선 폭(2·4·6차선) 반영
             for (let g = -halfGrid; g <= halfGrid; g++) {
                 const roadPos = g * BLOCK_SPACING;
                 const rx = (roadPos - busState.x) * scale;
                 const rz = (roadPos - busState.z) * scale;
+                const isMajor = (Math.abs(g) === 0 || Math.abs(g) === 2);
+
+                minimapCtx.strokeStyle = isMajor ? '#475569' : '#334155';
+                minimapCtx.lineWidth = Math.max(1.5, (isMajor ? 22 : 14) * scale);
 
                 minimapCtx.beginPath();
                 minimapCtx.moveTo(rx, -totalLen);
@@ -4096,9 +4785,12 @@
             minimapCtx.stroke();
 
             if (gameMode === 'objective' && currentGuidePath.length > 1) {
-                minimapCtx.strokeStyle = '#38bdf8';
-                minimapCtx.lineWidth = 2.4;
-                minimapCtx.setLineDash([4, 3]);
+                minimapCtx.lineCap = 'round';
+                minimapCtx.lineJoin = 'round';
+
+                // 네비게이션 경로 외곽선
+                minimapCtx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+                minimapCtx.lineWidth = 4.6;
                 minimapCtx.beginPath();
                 currentGuidePath.forEach((pt, idx) => {
                     const gx = (pt.x - busState.x) * scale;
@@ -4107,7 +4799,18 @@
                     else minimapCtx.lineTo(gx, gz);
                 });
                 minimapCtx.stroke();
-                minimapCtx.setLineDash([]);
+
+                // 네비게이션 경로 중심선
+                minimapCtx.strokeStyle = '#38bdf8';
+                minimapCtx.lineWidth = 2.6;
+                minimapCtx.beginPath();
+                currentGuidePath.forEach((pt, idx) => {
+                    const gx = (pt.x - busState.x) * scale;
+                    const gz = (pt.z - busState.z) * scale;
+                    if (idx === 0) minimapCtx.moveTo(gx, gz);
+                    else minimapCtx.lineTo(gx, gz);
+                });
+                minimapCtx.stroke();
             }
 
             chargingStations.forEach(st => {
@@ -4249,6 +4952,9 @@
                     case 'KeyV':
                         toggleCameraView();
                         break;
+                    case 'KeyM':
+                        SoundFX.toggleMute();
+                        break;
                     case 'KeyE':
                         toggleBusDoor();
                         break;
@@ -4294,7 +5000,6 @@
                 }
             });
 
-            // 1인칭 & 3인칭 모두 지원하는 마우스/터치 시점 제어
             const canvas = document.getElementById('game-canvas');
             if (canvas) {
                 const applyLookDelta = (deltaX, deltaY) => {
@@ -4324,7 +5029,6 @@
                     applyLookDelta(deltaX, deltaY);
                 });
 
-                // 마우스 휠로 3인칭 시점 줌 인/아웃
                 canvas.addEventListener('wheel', (e) => {
                     e.preventDefault();
                     if (!isFirstPerson) {
@@ -4332,13 +5036,11 @@
                     }
                 }, { passive: false });
 
-                // 더블클릭 시 정면 시점으로 깔끔히 복귀
                 canvas.addEventListener('dblclick', () => {
                     resetCameraAngles();
                     showToast("정면 시점으로 초기화되었습니다.", "🎥");
                 });
 
-                // 모바일/터치 드래그 시점 회전 지원
                 canvas.addEventListener('touchstart', (e) => {
                     if (e.touches.length === 1) {
                         isDraggingLook = true;
@@ -4360,6 +5062,7 @@
             }
 
             const viewBtn = document.getElementById('btn-view-toggle');
+            const soundBtn = document.getElementById('btn-sound-toggle');
             const timeBtn = document.getElementById('btn-time-toggle');
             const weatherBtn = document.getElementById('btn-weather-toggle');
             const autoBtn = document.getElementById('btn-auto-toggle');
@@ -4370,6 +5073,7 @@
             const towBtn = document.getElementById('btn-emergency-tow');
 
             if (viewBtn) viewBtn.addEventListener('click', toggleCameraView);
+            if (soundBtn) soundBtn.addEventListener('click', () => SoundFX.toggleMute());
             if (timeBtn) timeBtn.addEventListener('click', cycleTimePreset);
             if (weatherBtn) weatherBtn.addEventListener('click', cycleWeatherPreset);
             if (autoBtn) autoBtn.addEventListener('click', cycleAutoMode);
